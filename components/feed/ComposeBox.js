@@ -14,6 +14,7 @@ import EcashIcon from '@/components/EcashIcon'
 import { useMentionSuggest } from '@/components/feed/useMentionSuggest'
 import { prewarmPaymentWatch } from '@/lib/ecash/watchPaymentAddress'
 import { pollUntil } from '@/lib/ecash/pollUntil'
+import { revealComposer, holdKeyboardRoom, releaseKeyboardRoom } from '@/lib/keyboardReveal'
 // Pocket-aware gateway: identical contract to the cashtabPay trio. Pocket
 // eligible → local sign + instant broadcast (r.txid feeds the confirm poll);
 // otherwise the exact extension/web-tab behavior this file always had.
@@ -132,6 +133,9 @@ export default function ComposeBox({
   // (what this used to do) left the button, which sits below the textarea and the
   // quoted embed, below the fold on an inline reply/quote composer.
   const composerBottomRef = useRef(null)
+  // Composer height (top of the text to the sentinel) as of the last keystroke, so
+  // we can tell a letter that made the box taller from one that didn't.
+  const composerHeightRef = useRef(null)
 
   // What actually goes on chain: for a forum post, title + body combined; else
   // just the body. Priced + hashed + sent as one blob.
@@ -188,7 +192,7 @@ export default function ComposeBox({
     // BOTTOM into view (not the textarea's center) so the Pay button lands above
     // the keyboard — centering the textarea left the button below the fold.
     requestAnimationFrame(() => {
-      ;(composerBottomRef.current ?? el)?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+      revealComposer(el, composerBottomRef.current, { smooth: true })
     })
   }, [autoFocus])
 
@@ -210,23 +214,32 @@ export default function ComposeBox({
       (typeof window !== 'undefined' ? window.innerHeight : 0)
     const cap = vh ? Math.max(96, Math.min(360, Math.round(vh * 0.4))) : 360
     el.style.maxHeight = `${cap}px`
+    // Measuring needs a momentary collapse to 'auto'. Hold the wrapper at its
+    // current height meanwhile, so the PAGE doesn't get shorter and taller again on
+    // every keystroke — near the end of a page that alone makes it jump.
+    const wrap = el.parentElement
+    if (wrap) wrap.style.minHeight = `${wrap.offsetHeight}px`
     el.style.height = 'auto'
     el.style.height = `${Math.min(el.scrollHeight, cap)}px`
+    if (wrap) wrap.style.minHeight = ''
   }, [])
 
   useEffect(() => {
     autosize()
     // As the box grows while typing, the Pay button (just below this sentinel) can
-    // drift back under the keyboard. Re-reveal it — but only when the sentinel has
-    // actually dropped below the visible (visual) viewport, so we don't yank the
-    // view on every keystroke. Instant (no smooth) to stay unobtrusive. Desktop has
-    // no keyboard inset (vv === window), so this is effectively mobile-only.
-    const vv = typeof window !== 'undefined' ? window.visualViewport : null
-    if (vv && document.activeElement === textareaRef.current) {
-      const rect = composerBottomRef.current?.getBoundingClientRect()
-      if (rect && rect.bottom > vv.offsetTop + vv.height - 4) {
-        composerBottomRef.current.scrollIntoView({ block: 'end' })
-      }
+    // drift back under the keyboard. Re-reveal it — but ONLY on a keystroke that
+    // actually made the composer taller. Checking "is it below the visible area?"
+    // alone isn't enough: on iOS 26 the keyboard's floating buttons overlap the Pay
+    // row, so that was true on every letter and the screen jumped on every letter.
+    const el = textareaRef.current
+    const bottom = composerBottomRef.current?.getBoundingClientRect().bottom
+    if (!el || bottom == null) return
+    const height = bottom - el.getBoundingClientRect().top
+    const grew = composerHeightRef.current != null && height > composerHeightRef.current + 1
+    composerHeightRef.current = height
+    const vv = window.visualViewport
+    if (grew && vv && document.activeElement === el && bottom > vv.offsetTop + vv.height - 4) {
+      revealComposer(el, composerBottomRef.current)
     }
   }, [content, autosize])
 
@@ -241,6 +254,7 @@ export default function ComposeBox({
     const vv = typeof window !== 'undefined' ? window.visualViewport : null
     if (!vv) return
     let prevHeight = vv.height
+    let settleTimer = null
     const onViewportChange = () => {
       autosize()
       const next = vv.height
@@ -254,14 +268,33 @@ export default function ComposeBox({
       // recenter each pass). A ~120px floor ignores that chrome jitter and the
       // keyboard closing (a grow), leaving only the one keyboard-open scroll.
       const shrankForKeyboard = next < prevHeight - 120
+      const grewBack = next > prevHeight + 120
       prevHeight = next
+      // Keyboard put away (iOS's hide-keyboard button doesn't blur the text box).
+      if (grewBack) releaseKeyboardRoom(composerId)
       if (shrankForKeyboard && document.activeElement === textareaRef.current) {
-        ;(composerBottomRef.current ?? textareaRef.current)?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+        holdKeyboardRoom(composerId)
+        // Let the keyboard's own scroll-to-caret finish first, then top it up.
+        clearTimeout(settleTimer)
+        settleTimer = setTimeout(
+          () => revealComposer(textareaRef.current, composerBottomRef.current, { smooth: true }),
+          150,
+        )
       }
     }
     vv.addEventListener('resize', onViewportChange)
-    return () => vv.removeEventListener('resize', onViewportChange)
-  }, [autosize])
+    return () => {
+      clearTimeout(settleTimer)
+      vv.removeEventListener('resize', onViewportChange)
+    }
+  }, [autosize, composerId])
+
+  // Paying swaps the text box out without a blur, and closing unmounts it: hand the
+  // spare room back either way.
+  useEffect(() => {
+    if (phase !== 'compose') releaseKeyboardRoom(composerId)
+    return () => releaseKeyboardRoom(composerId)
+  }, [phase, composerId])
 
   // Insert an emoji at the textarea caret (replacing any selection), then put
   // the caret right after it and refocus — so picking an emoji feels like typing
@@ -685,9 +718,16 @@ export default function ComposeBox({
             // past the sync's freshness window by the time you actually type. A
             // focus re-warm keeps the coming Post click broadcast-only.
             prewarmPocketSpend()
+            // Moving here from another reply box: the keyboard is already up, so no
+            // viewport resize will come to do this.
+            const vv = window.visualViewport
+            if (vv && window.innerHeight - vv.height > 120) holdKeyboardRoom(composerId)
             window.dispatchEvent(new Event('pow:composer-focus'))
           }}
-          onBlur={() => window.dispatchEvent(new Event('pow:composer-blur'))}
+          onBlur={() => {
+            releaseKeyboardRoom(composerId)
+            window.dispatchEvent(new Event('pow:composer-blur'))
+          }}
           rows={isReply ? 2 : 3}
           placeholder={
             withTitle
