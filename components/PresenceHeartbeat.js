@@ -7,24 +7,37 @@
 //  reader is counted promptly. It renders NOTHING and never blocks: the first
 //  ping fires after paint, and each request is fire-and-forget. The count that
 //  comes back is broadcast on a `pow:presence` window event so any listener
-//  (the desktop activity rail) can show it — this tab's own heartbeat doubles
-//  as the rail's data source, so the rail needs no request of its own.
+//  (the top bar's live pill, the activity rail) can show it — this tab's own
+//  heartbeat doubles as their data source, so they need no request of their own.
 //
 //  Runs everywhere (mobile included) so the count reflects the whole site,
-//  even though only the desktop rail displays it.
+//  even though mostly desktop displays it.
 // =============================================================================
 
 import { useEffect } from 'react'
+import { DESKTOP_MIN } from '@/lib/liveRail'
 
 const PING_MS = 150_000
-// Ask the server for the live count this rarely; the frequent beats in between
-// just refresh presence (a single cheap zadd). Reading the count is the expensive
-// part, so we do it sparingly to stay under the free Upstash request cap
-// (500k/month). At ~150s beats + a 15-min count refresh, one always-open tab now
-// costs ~20k/month (was ~55k) — mostly the unavoidable per-tab "mark me" zadd —
-// and the count itself is server-cached so the expensive prune+ZCARD no longer
-// scales with the number of concurrent readers.
-const COUNT_EVERY_MS = 900_000
+// How often a tab that is SHOWING the count re-reads it (every other beat; the
+// 10s of slack keeps timer drift from slipping it to the third). The beats in
+// between just refresh presence (a single cheap zadd).
+//
+// Reading the count is the expensive part and Redis is on a free plan with a hard
+// 500k/month cap that presence has blown twice, so only tabs that need it ask:
+// background tabs and phones never do after their first beat. That's what pays
+// for refreshing the pill every 5 minutes instead of 15. The count itself is also
+// server-cached, so the prune+ZCARD doesn't scale with concurrent readers.
+const COUNT_EVERY_MS = 290_000
+
+// Is the count on screen right now? Desktop always shows it (the top bar's pill);
+// on a phone only the Live tab does.
+function countIsVisible() {
+  if (document.visibilityState !== 'visible') return false
+  return (
+    window.matchMedia(`(min-width: ${DESKTOP_MIN}px)`).matches ||
+    window.location.pathname === '/live'
+  )
+}
 const STORE_KEY = 'pow_tab_id'
 const PRESENCE_EVENT = 'pow:presence'
 // A freshly-mounted listener (the activity rail after an in-app navigation)
@@ -70,11 +83,15 @@ export default function PresenceHeartbeat() {
     let lastCountAt = 0
 
     // `wantCount` asks the server to compute + return the live count. We only
-    // want it on the first beat and then ~every COUNT_EVERY_MS; the beats in
-    // between are cheap presence refreshes and keep the last number on screen.
+    // want it on the first beat and then ~every COUNT_EVERY_MS while it's on
+    // screen; the beats in between are cheap presence refreshes and keep the
+    // last number on screen.
     const ping = async (wantCount = false) => {
       lastPingAt = Date.now()
-      const includeCount = wantCount || lastCountAt === 0 || lastPingAt - lastCountAt >= COUNT_EVERY_MS
+      const includeCount =
+        wantCount ||
+        lastCountAt === 0 ||
+        (lastPingAt - lastCountAt >= COUNT_EVERY_MS && countIsVisible())
       if (includeCount) lastCountAt = lastPingAt
       try {
         const res = await fetch('/api/presence', {

@@ -21,6 +21,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { watchLokadId } from '@/lib/ecash/watchPaymentAddress'
 import { FEED_LOKAD_HEX } from '@/lib/feedProtocol'
+import { setLiveRailOpen } from '@/lib/liveRail'
+import { useLiveRailOpen } from '@/lib/useLiveRailOpen'
+import { usePresenceCount } from '@/lib/usePresenceCount'
 
 const POLL_MS = 45_000
 // A ws push means the tx just hit the mempool; the server records the action
@@ -97,6 +100,11 @@ export default function ActivityRail({
   // story in the reading pane instead of navigating to its page. Only passed
   // where a pane exists; elsewhere article rows navigate as before.
   onOpenArticle = null,
+  // The site-wide rail on pages whose top bar carries the live pill: shown only
+  // while the reader has it open, with a hide button in its header. Closed, it
+  // does no work at all (no fetches, no socket). Other placements — a profile's
+  // economy rail, the mobile /live page — are always on.
+  collapsible = false,
 }) {
   const [items, setItems] = useState(null)
   // The viewer's block set (accounts they blocked + who blocked them). The
@@ -107,13 +115,13 @@ export default function ActivityRail({
   // re-filters immediately; the raw `items` still hold every row, so an unblock
   // re-shows them with no refetch.
   const [blockedIds, setBlockedIds] = useState(() => new Set())
-  // Live "on the site right now" count, broadcast by the site-wide
-  // PresenceHeartbeat via a window event — no request of our own.
-  const [online, setOnline] = useState(null)
-  // The rail only exists above the host page's breakpoint (1100px on the
-  // feed, wider on the article page) — don't spend fetches or a websocket
-  // subscription where it's display:none.
-  const [active, setActive] = useState(false)
+  const online = usePresenceCount()
+  // The rail only exists above the shell's breakpoint, and (when collapsible)
+  // only while open — don't spend fetches or a websocket subscription where
+  // it's display:none.
+  const [wide, setWide] = useState(false)
+  const railOpen = useLiveRailOpen()
+  const active = wide && (!collapsible || railOpen)
   const knownIds = useRef(new Set())
   const freshIds = useRef(new Set())
   const nudgeTimer = useRef(null)
@@ -121,23 +129,8 @@ export default function ActivityRail({
   const lastRefreshAt = useRef(0)
 
   useEffect(() => {
-    const onPresence = (e) => {
-      const n = e.detail
-      if (typeof n === 'number' && Number.isFinite(n) && n >= 0) setOnline(n)
-    }
-    window.addEventListener('pow:presence', onPresence)
-    // Paint the last-known count immediately (it survives in-app navigation on
-    // window), then ask the site-wide heartbeat to refresh it — otherwise a rail
-    // mounted after a client-side nav would wait up to one 25s beat before any
-    // number appears.
-    if (typeof window.__powPresenceCount === 'number') setOnline(window.__powPresenceCount)
-    window.dispatchEvent(new Event('pow:presence-request'))
-    return () => window.removeEventListener('pow:presence', onPresence)
-  }, [])
-
-  useEffect(() => {
     const mq = window.matchMedia(`(min-width: ${minWidth}px)`)
-    const update = () => setActive(mq.matches)
+    const update = () => setWide(mq.matches)
     update()
     mq.addEventListener('change', update)
     return () => mq.removeEventListener('change', update)
@@ -275,7 +268,23 @@ export default function ActivityRail({
       <div className="arail-head">
         <span className="arail-dot" aria-hidden />
         {heading}
-        {online != null ? (
+        {/* The pill right above a collapsible rail already shows the count. */}
+        {collapsible ? (
+          <button
+            type="button"
+            className="arail-hide"
+            aria-label="Hide live activity"
+            title="Hide live activity"
+            onClick={() => {
+              setLiveRailOpen(false)
+              // This button just vanished — hand keyboard focus to the pill
+              // that brings the rail back.
+              document.querySelector('.livepill')?.focus({ preventScroll: true })
+            }}
+          >
+            ✕
+          </button>
+        ) : online != null ? (
           <span className="arail-online" title="On the site right now">
             {online.toLocaleString()}
           </span>

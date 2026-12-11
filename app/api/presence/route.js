@@ -13,8 +13,9 @@
 //  500k/month, and an early design blew it from ONE tab). Three levers:
 //    1. a ~150s beat, so the unavoidable per-tab "mark me present" (one zadd) is
 //       infrequent;
-//    2. the client asks for the COUNT only on its first beat then ~every 15 min
-//       (the beats between are cheap mark-only refreshes);
+//    2. the client asks for the COUNT only on its first beat, then ~every 5 min
+//       while the number is actually on screen — background tabs and phones
+//       don't (the beats between are cheap mark-only refreshes);
 //    3. the count itself is a GLOBAL number, so the expensive prune + ZCARD is
 //       cached in Redis and recomputed at most ~once/45s across ALL tabs, users
 //       and instances — a count-beat is otherwise a single cached GET.
@@ -50,7 +51,7 @@ function presenceLog(reason, message) {
 // trades a few minutes of staleness for a lot of monthly headroom.)
 const WINDOW_MS = 360_000;
 // The presence set self-clears once all traffic stops; TTL must outlive the
-// client's count cadence (COUNT_EVERY_MS ~15 min) so the set survives between the
+// client's count cadence (COUNT_EVERY_MS ~5 min) so the set survives between the
 // count-beats that refresh it — the recompute below re-arms it.
 const KEY_TTL_S = 1_200;
 
@@ -92,7 +93,7 @@ export async function POST(req) {
 
   let tabId = "";
   // The client asks for the live count only on its first beat and then ~every
-  // 2 min; the frequent in-between beats just refresh presence. Splitting the
+  // 5 min; the frequent in-between beats just refresh presence. Splitting the
   // cheap "mark me" from the expensive "count everyone" is what keeps this off
   // the Redis request cap — see the request-budget note at the top of the file.
   let wantCount = true;

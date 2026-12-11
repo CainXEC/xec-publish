@@ -13,6 +13,7 @@ import ThemeSync from "@/components/ThemeSync";
 import NavProgress from "@/components/NavProgress";
 import BottomNav from "@/components/feed/BottomNav";
 import PresenceHeartbeat from "@/components/PresenceHeartbeat";
+import { liveRailInitScript } from "@/lib/liveRail";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -111,6 +112,7 @@ export default async function RootLayout({
         <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png?v=4" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=4" />
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        <script dangerouslySetInnerHTML={{ __html: liveRailInitScript }} />
         <script
           dangerouslySetInnerHTML={{
             __html:

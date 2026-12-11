@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import ActivityRail from '@/components/feed/ActivityRail'
 import ArticleRail from '@/components/feed/ArticleRail'
+import { DESKTOP_MIN } from '@/lib/liveRail'
 import ComposeBox from '@/components/feed/ComposeBox'
 import FeedPost, { MintDigestRow } from '@/components/feed/FeedPost'
 import ForumDirectory from '@/components/feed/ForumDirectory'
@@ -588,19 +589,21 @@ export default function FeedClient({
   }, [loadingNew, fetchScope, patchTab])
 
   return (
-    <div className="pow-feed has-rail">
+    <div className="pow-feed has-rail live-shell">
       <style>{FEED_CSS}</style>
 
-      <FeedTopbar signedIn={signedIn} isAuthor={isAuthor} />
+      <FeedTopbar signedIn={signedIn} isAuthor={isAuthor} liveRail />
 
-      {/* Desktop shell: one grid — the front page (≥1280px) on the left, the
-          feed column at its usual 640px, the live activity rail (≥1100px) on
-          the right. Hidden rails aren't grid items, so each tier lays out
-          cleanly; below 1100px this wrapper is a plain block and phones
-          render exactly as before. */}
+      {/* Desktop shell: one grid — the front page on the left and the feed
+          column at its usual 640px. The top bar's live pill opens the activity
+          rail as a third column (lib/liveRail.js); below 1280px there's only
+          room for two, so it takes the front page's place. Hidden rails aren't
+          grid items, so each tier lays out cleanly; below 1100px this wrapper
+          is a plain block and phones render exactly as before. */}
       <div className="feed-cols">
       <aside className="feed-left" aria-label="The front page — long-form writing">
         <ArticleRail
+          closedMinWidth={DESKTOP_MIN}
           currentSlug={pane?.kind === 'article' ? pane.slug : null}
           onOpenStory={openStory}
         />
@@ -619,11 +622,11 @@ export default function FeedClient({
           />
         ) : null}
         <div style={pane ? { display: 'none' } : undefined}>
-        {/* The front page, reflowed above the feed below 1280px (CSS-hidden at
-            wider widths where the left rail carries it). Its own matchMedia gate
-            means only one placement fetches at a time. */}
+        {/* The front page, reflowed above the feed below 1280px while the live
+            rail is open (CSS-hidden whenever the left rail carries it). Its own
+            matchMedia gate means only one placement fetches at a time. */}
         <div className="feed-topstories">
-          <ArticleRail variant="top" />
+          <ArticleRail variant="top" closedMinWidth={DESKTOP_MIN} />
         </div>
         {/* Onboarding (Pieces 1 & 3): a logged-out visitor gets the get-started
             strip; a brand-new, unfunded logged-in account gets the claim card.
@@ -737,8 +740,9 @@ export default function FeedClient({
         </div>
       </main>
 
-      <aside className="feed-rail" aria-label="Live on-chain activity">
+      <aside className="feed-rail" id="live-rail" aria-label="Live on-chain activity">
         <ActivityRail
+          collapsible
           onOpenThread={wideShell ? openThread : undefined}
           onOpenArticle={wideShell ? openStory : undefined}
         />

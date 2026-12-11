@@ -78,6 +78,20 @@ html:not(.dark) .pow-feed .wm-bal{color:#0b6e43;-webkit-text-stroke:0.6px rgba(1
    Mobile (<1100): hamburger gone, [bell][pocket] … [theme]. */
 .pow-feed .topnav{order:0;}
 .pow-feed .tb-bell{display:inline-flex;order:2;margin-left:auto;}
+/* The live pill sits between the bell and the theme toggle. Desktop only —
+   phones have the bottom bar's Live tab. */
+.pow-feed .livepill{display:none;order:2;align-items:center;gap:8px;height:34px;padding:0 11px;flex:none;
+  background:transparent;border:1px solid var(--line);border-radius:8px;
+  font:inherit;font-size:12px;line-height:1;letter-spacing:.02em;white-space:nowrap;font-variant-numeric:tabular-nums;
+  color:var(--neon);cursor:pointer;transition:border-color .15s,box-shadow .15s,background .15s;}
+.pow-feed .livepill:hover{border-color:var(--neon);box-shadow:0 0 16px rgba(0,255,156,.3);}
+.pow-feed .livepill.on{border-color:var(--neon);background:rgba(0,255,156,.08);}
+.pow-feed .livepill-dot{width:7px;height:7px;border-radius:50%;flex:none;background:var(--neon);
+  box-shadow:0 0 10px rgba(0,255,156,.8);}
+.pow-feed .livepill-ico{display:block;flex:none;}
+html:not(.dark) .pow-feed .livepill:hover{box-shadow:none;}
+html:not(.dark) .pow-feed .livepill.on{background:var(--accent-tint);}
+html:not(.dark) .pow-feed .livepill-dot{background:var(--live);box-shadow:none;}
 .pow-feed .toplinks{order:3;}
 /* Extra .topbar ancestor = higher specificity, so these win over the base
    .topnav / .toplinks rules that appear later in this stylesheet. */
@@ -147,6 +161,7 @@ html:not(.dark) .pow-feed .wm-bal{color:#0b6e43;-webkit-text-stroke:0.6px rgba(1
    desktop bar to bell + theme toggle. */
 @media (min-width:1100px){
   .pow-feed .tb-search{display:none;}
+  .pow-feed .livepill{display:inline-flex;}
 }
 
 /* ---- notification bell (links to /notifications — no dropdown) ---- */
@@ -1439,9 +1454,9 @@ html:not(.dark) .pow-feed .compose textarea::placeholder{color:#a9a597;}
 /* sticky topbar tint = translucent paper (dark default is set inline above) */
 html:not(.dark) .pow-feed .topbar{background:rgba(246,244,237,.85);}
 
-/* ---- desktop shell: 640px feed column + live activity rail ----
-   Only pages that render .feed-cols/.feed-rail (the home feed) are affected;
-   below 1100px the rail is gone and .feed-cols is a plain block, so phones
+/* ---- desktop shell: 640px feed column + rails ----
+   Only pages that render .feed-cols/.feed-rail are affected;
+   below 1100px the rails are gone and .feed-cols is a plain block, so phones
    and tablets render exactly the pre-shell page. */
 .pow-feed .feed-rail{display:none;}
 .pow-feed .feed-left{display:none;}
@@ -1467,6 +1482,26 @@ html:not(.dark) .pow-feed .topbar{background:rgba(246,244,237,.85);}
     gap:clamp(12px,1.2vw,18px);padding:0 clamp(12px,1.4vw,20px);}
   .pow-feed .feed-left{display:block;position:sticky;top:76px;align-self:start;
     max-height:calc(100dvh - 96px);overflow-y:auto;}
+}
+/* Live rail CLOSED (the default — see lib/liveRail.js): two columns, the front
+   page and the feed. Dropping the third column frees enough room for the front
+   page to join at 1100 instead of ${WIDE_RAIL_MIN}, and to sit wider than it does in
+   the three-column tier. Only .live-shell pages (home, thread, forum) collapse;
+   a profile's economy rail and the article editor's preview share .has-rail but
+   always keep their right column. 380 + 18 + 640 + 40 = 1078, inside 1100.
+   The top bar deliberately does NOT follow the columns' width: it's the same
+   open or closed, so the pill stays under the cursor that just clicked it. */
+@media (min-width:1100px) and (max-width:${WIDE_RAIL_MIN - 1}px){
+  .pow-feed.has-rail.live-shell .topbar{max-width:1078px;}
+}
+@media (min-width:1100px){
+  html:not([data-live-rail="open"]) .pow-feed.live-shell .feed-cols{
+    grid-template-columns:380px 640px;gap:18px;padding:0 20px;}
+  html:not([data-live-rail="open"]) .pow-feed.live-shell .feed-left{
+    display:block;position:sticky;top:76px;align-self:start;
+    max-height:calc(100dvh - 96px);overflow-y:auto;}
+  html:not([data-live-rail="open"]) .pow-feed.live-shell .feed-rail,
+  html:not([data-live-rail="open"]) .pow-feed.live-shell .feed-topstories{display:none;}
 }
 /* The rails scroll independently but never show a scrollbar — on systems set
    to "always show scrollbars" (macOS with a mouse plugged in), the default
@@ -1731,7 +1766,7 @@ html:not(.dark) .pow-feed .np-mast{text-shadow:none;}
    both numbers (getBoundingClientRect on .feed-rail and .wrap) if the
    topbar's height ever changes — they silently drifted 4px out of sync
    once already. */
-.pow-feed .arail{border:1px solid var(--line);border-radius:14px;background:var(--panel2);
+.pow-feed .arail{position:relative;border:1px solid var(--line);border-radius:14px;background:var(--panel2);
   padding:16px 16px 8px;margin-top:17px;}
 .pow-feed .arail-head{display:flex;align-items:center;gap:9px;font-size:12px;letter-spacing:.22em;
   text-transform:uppercase;color:var(--neon);text-shadow:0 0 10px rgba(0,255,156,.35);}
@@ -1742,6 +1777,16 @@ html:not(.dark) .pow-feed .np-mast{text-shadow:none;}
    the head's font/size/color/glow in BOTH modes so it reads as the same type
    as "LIVE ON ECASH"; only the tracking is reset so lone digits sit snug. */
 .pow-feed .arail-online{margin-left:auto;letter-spacing:normal;font-variant-numeric:tabular-nums;}
+/* On desktop the top bar's pill carries the count, so a rail that's on screen
+   with it (a profile's economy rail, /live) doesn't repeat it. */
+@media (min-width:1100px){.pow-feed .arail-online{display:none;}}
+/* Hide button on a rail the top bar's pill can bring back. Pinned to the card's
+   corner rather than in the header's flex row, where its width would push the
+   heading onto a second line at the 1280 tier. */
+.pow-feed .arail-hide{position:absolute;top:13px;right:5px;width:24px;height:24px;padding:0;
+  display:inline-flex;align-items:center;justify-content:center;background:none;border:none;border-radius:6px;
+  font:inherit;font-size:12px;line-height:1;color:var(--dim);cursor:pointer;transition:color .15s;}
+.pow-feed .arail-hide:hover{color:var(--neon);}
 .pow-feed .arail-sub{margin:9px 0 4px;font-size:11px;color:var(--dim);line-height:1.55;}
 .pow-feed .arail-empty{color:var(--dim);font-size:12.5px;margin:14px 0;line-height:1.55;}
 .pow-feed .arail-list{list-style:none;margin:6px 0 0;padding:0;}

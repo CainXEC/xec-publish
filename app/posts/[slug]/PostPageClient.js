@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import ActivityRail from '@/components/feed/ActivityRail'
 import ArticleRail from '@/components/feed/ArticleRail'
+import { DESKTOP_MIN } from '@/lib/liveRail'
 import FeedTopbar from '@/components/feed/FeedTopbar'
 import ArticleComments from '@/components/ArticleComments'
 import TranslateButton from '@/components/TranslateButton'
@@ -871,18 +872,18 @@ export default function PostPageClient({
           article theme taking over. */}
       <div className="pow-feed topbar-host">
         <style>{FEED_CSS}</style>
-        <FeedTopbar signedIn={me?.accountId != null} isAuthor={me?.authorId != null} />
+        <FeedTopbar signedIn={me?.accountId != null} isAuthor={me?.authorId != null} liveRail />
       </div>
 
       {/* Desktop: the story keeps the shell — the front page stays on the
-          left (current story highlighted), the live ticker on the right.
-          The rails are .pow-feed-scoped cards, so each rides in its own
+          left (current story highlighted), and the live ticker joins on the
+          right when the top bar's pill has it open. The rails are .pow-feed-scoped cards, so each rides in its own
           scope host; below the tier widths the asides are display:none and
           the article renders exactly as before. */}
       <div className="art-cols">
       <aside className="art-left" aria-label="The front page — long-form writing">
         <div className="pow-feed railhost">
-          <ArticleRail minWidth={1520} currentSlug={slug} />
+          <ArticleRail minWidth={1520} closedMinWidth={DESKTOP_MIN} currentSlug={slug} />
         </div>
       </aside>
       <main className="wrap">
@@ -1134,9 +1135,9 @@ export default function PostPageClient({
         </article>
       </main>
 
-      <aside className="art-right" aria-label="Live on-chain activity">
+      <aside className="art-right" id="live-rail" aria-label="Live on-chain activity">
         <div className="pow-feed railhost">
-          <ActivityRail minWidth={1240} />
+          <ActivityRail collapsible />
         </div>
       </aside>
       </div>

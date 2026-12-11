@@ -461,29 +461,34 @@ html:not(.dark) .pow-article .delbtn{border-color:var(--line);}
 html:not(.dark) .pow-article .delbtn:hover:not(:disabled){border-color:var(--no);color:var(--no);box-shadow:none;}
 
 /* ---- desktop shell: the story keeps the newspaper spread ----
-   The article column is 760px (wider than the feed's 640), so the tiers sit
-   higher than the feed page's: ticker joins at ≥1240 (760+36+330+40=1166),
-   the front page at ≥1520 (300+36+760+36+330+40=1502). Below 1240 the
-   asides are display:none and this is exactly the old standalone page.
+   Two columns from 1100: the front page + the story (264+18+760+40=1082).
+   With the live rail open (the top bar's pill — lib/liveRail.js) the ticker
+   takes the front page's place, and from 1520 both fit
+   (300+18+760+18+330+40=1466). The top bar is the same width open or closed,
+   so the pill doesn't move when it's clicked. Below 1100 the asides are display:none and
+   this is exactly the old standalone page.
    Rail cards are .pow-feed-scoped; each aside carries its own scope host,
    neutralized the same way the topbar host is. */
 .pow-article .art-left,.pow-article .art-right{display:none;}
 .pow-article .railhost.pow-feed{width:auto;margin:0;min-height:0;background:none;}
-@media (min-width:1240px){
-  .pow-article .topbar-host.pow-feed{max-width:1148px;}
-  .pow-article .topbar-host .topbar{max-width:1148px;}
-  .pow-article .art-cols{display:grid;grid-template-columns:minmax(0,760px) 330px;
+@media (min-width:1100px){
+  .pow-article .topbar-host.pow-feed{max-width:1198px;}
+  .pow-article .topbar-host .topbar{max-width:1198px;}
+  .pow-article .art-cols{display:grid;grid-template-columns:minmax(264px,380px) 760px;
     gap:18px;justify-content:center;padding:0 20px;}
   .pow-article .art-cols .wrap{max-width:none;width:100%;margin:0;padding-left:0;padding-right:0;}
-  .pow-article .art-right{display:block;position:sticky;top:76px;align-self:start;
+  .pow-article .art-left,.pow-article .art-right{position:sticky;top:76px;align-self:start;
     max-height:calc(100dvh - 96px);overflow-y:auto;scrollbar-width:none;}
+  .pow-article .art-left{display:block;}
+  html[data-live-rail="open"] .pow-article .art-cols{grid-template-columns:760px minmax(264px,330px);}
+  html[data-live-rail="open"] .pow-article .art-left{display:none;}
+  html[data-live-rail="open"] .pow-article .art-right{display:block;}
 }
 @media (min-width:1520px){
   .pow-article .topbar-host.pow-feed{max-width:1466px;}
   .pow-article .topbar-host .topbar{max-width:1466px;}
-  .pow-article .art-cols{grid-template-columns:300px minmax(0,760px) 330px;}
-  .pow-article .art-left{display:block;position:sticky;top:76px;align-self:start;
-    max-height:calc(100dvh - 96px);overflow-y:auto;scrollbar-width:none;}
+  html[data-live-rail="open"] .pow-article .art-cols{grid-template-columns:300px 760px 330px;}
+  html[data-live-rail="open"] .pow-article .art-left{display:block;}
 }
 .pow-article .art-left::-webkit-scrollbar,.pow-article .art-right::-webkit-scrollbar{display:none;}
 `

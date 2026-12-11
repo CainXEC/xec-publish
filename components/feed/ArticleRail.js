@@ -21,6 +21,8 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { WIDE_RAIL_MIN } from '@/components/feed/feedTheme'
+import { DESKTOP_MIN } from '@/lib/liveRail'
+import { useLiveRailOpen } from '@/lib/useLiveRailOpen'
 import { articleRouteFor } from '@/lib/searchResults'
 import { getAllArticleIntents, ARTICLE_INTENTS_EVENT } from '@/lib/translateStore'
 import { prefetchReader } from '@/lib/readerPrefetch'
@@ -169,12 +171,15 @@ function StoryRow({ story, rank, now, onOpen, showCount, countTitle }) {
 
 export default function ArticleRail({
   minWidth = WIDE_RAIL_MIN,
+  // With the live rail closed there's room for the front page at a narrower
+  // width than `minWidth`. Set on pages whose top bar carries the live pill.
+  closedMinWidth = null,
   currentSlug = null,
   onOpenStory = null,
   // 'rail' = the wide-desktop LEFT column (≥ minWidth); also the mobile Paper tab
   // (rendered with minWidth=0 so it's always active + full width). 'top' = the
-  // compact reflow in the 1100–1279 band with neither the left rail nor the mobile
-  // Paper tab, so the front page would otherwise vanish there.
+  // compact reflow in the 1100–1279 band while the live rail is open: neither the
+  // left rail nor the mobile Paper tab, so the front page would otherwise vanish.
   variant = 'rail',
 }) {
   const [data, setData] = useState(null)
@@ -182,18 +187,22 @@ export default function ArticleRail({
   // The front page only fetches where it can actually show — the rail above its
   // breakpoint, the compact reflow in the gap band below it.
   const [active, setActive] = useState(false)
+  const liveRailOpen = useLiveRailOpen()
+  const railMin = closedMinWidth != null && !liveRailOpen ? closedMinWidth : minWidth
 
   useEffect(() => {
+    // Live rail closed → railMin is 1100, so 'top' asks for an empty range and
+    // never matches: the left rail already covers the whole band.
     const query =
       variant === 'top'
-        ? `(min-width: 1100px) and (max-width: ${minWidth - 1}px)`
-        : `(min-width: ${minWidth}px)`
+        ? `(min-width: ${DESKTOP_MIN}px) and (max-width: ${railMin - 1}px)`
+        : `(min-width: ${railMin}px)`
     const mq = window.matchMedia(query)
     const update = () => setActive(mq.matches)
     update()
     mq.addEventListener('change', update)
     return () => mq.removeEventListener('change', update)
-  }, [minWidth, variant])
+  }, [railMin, variant])
 
   // On an article page, mark the story being read wherever it appears.
   const isNow = (s) => Boolean(currentSlug) && s.slug === currentSlug

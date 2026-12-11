@@ -11,6 +11,7 @@ import PostManageIcons from '@/components/feed/PostManageIcons'
 import FeedTopbar from '@/components/feed/FeedTopbar'
 import ActivityRail from '@/components/feed/ActivityRail'
 import ArticleRail from '@/components/feed/ArticleRail'
+import { DESKTOP_MIN } from '@/lib/liveRail'
 import EngagementBar from '@/components/feed/EngagementBar'
 import QuotedEmbed from '@/components/feed/QuotedEmbed'
 import LinkedPostEmbed from '@/components/feed/LinkedPostEmbed'
@@ -769,20 +770,20 @@ export default function FeedThreadClient({
   }
 
   // Desktop shell: the shared-post page is a top entry point for new visitors,
-  // so it wears the same 3-column shell as the home feed — the front page
-  // (≥1280px) on the left, the thread in the center column, the live activity
-  // rail (≥1100px) on the right. Rails are in navigation mode (no inline panes
+  // so it wears the same shell as the home feed — the front page on the left,
+  // the thread beside it, and the live activity rail on the right when the top
+  // bar's pill has it open. Rails are in navigation mode (no inline panes
   // here), and their default breakpoints match the feed shell exactly. Below
   // 1100px the rails aren't grid items and this is the plain single column.
   return (
-    <div className="pow-feed has-rail">
+    <div className="pow-feed has-rail live-shell">
       <style>{FEED_CSS}</style>
 
-      <FeedTopbar signedIn={viewerAccountId != null} isAuthor={isAuthor} />
+      <FeedTopbar signedIn={viewerAccountId != null} isAuthor={isAuthor} liveRail />
 
       <div className="feed-cols">
         <aside className="feed-left" aria-label="The front page — long-form writing">
-          <ArticleRail />
+          <ArticleRail closedMinWidth={DESKTOP_MIN} />
         </aside>
         <main className="wrap threadwrap">
           {/* A shared thread link is a top entry point for logged-out visitors
@@ -793,8 +794,8 @@ export default function FeedThreadClient({
           {viewerAccountId == null ? <OnboardingStrip offer={faucetOffer} /> : null}
           {content}
         </main>
-        <aside className="feed-rail" aria-label="Live on-chain activity">
-          <ActivityRail />
+        <aside className="feed-rail" id="live-rail" aria-label="Live on-chain activity">
+          <ActivityRail collapsible />
         </aside>
       </div>
     </div>

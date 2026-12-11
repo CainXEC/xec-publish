@@ -542,7 +542,8 @@ const FORM_CSS = `
    that auto-margin with it, so the toggle collapsed back next to the
    hamburger. visibility:hidden keeps its layout box (and its margin) in
    place while painting nothing, so the toggle stays exactly put. */
-.pow-feed.write-shell.write-focus .tb-bell{visibility:hidden;pointer-events:none;}
+.pow-feed.write-shell.write-focus .tb-bell,
+.pow-feed.write-shell.write-focus .livepill{visibility:hidden;pointer-events:none;}
 /* Focus mode: the writing card EXPANDS to fill the width the two alleys leave,
    and animates both directions. Mechanism — the shell keeps its normal centered
    track cluster; toggling focus collapses the side tracks to 0 and lifts the

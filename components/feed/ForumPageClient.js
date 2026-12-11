@@ -9,6 +9,7 @@ import ForumPostCard from '@/components/feed/ForumPostCard'
 import FeedTopbar from '@/components/feed/FeedTopbar'
 import ActivityRail from '@/components/feed/ActivityRail'
 import ArticleRail from '@/components/feed/ArticleRail'
+import { DESKTOP_MIN } from '@/lib/liveRail'
 import { FEED_CSS } from '@/components/feed/feedTheme'
 
 /**
@@ -183,15 +184,15 @@ export default function ForumPageClient({
   }, [visibleKey, signedIn])
 
   return (
-    <div className="pow-feed has-rail">
+    <div className="pow-feed has-rail live-shell">
       <style>{FEED_CSS}</style>
       {confirmDialogNode}
 
-      <FeedTopbar signedIn={signedIn} isAuthor={isAuthor} />
+      <FeedTopbar signedIn={signedIn} isAuthor={isAuthor} liveRail />
 
       <div className="feed-cols">
         <aside className="feed-left" aria-label="The front page — long-form writing">
-          <ArticleRail />
+          <ArticleRail closedMinWidth={DESKTOP_MIN} />
         </aside>
         <main className="wrap" style={{ paddingTop: '28px' }}>
           <div className="forumhead">
@@ -299,8 +300,8 @@ export default function ForumPageClient({
             </div>
           ) : null}
         </main>
-        <aside className="feed-rail" aria-label="Live on-chain activity">
-          <ActivityRail />
+        <aside className="feed-rail" id="live-rail" aria-label="Live on-chain activity">
+          <ActivityRail collapsible />
         </aside>
       </div>
     </div>

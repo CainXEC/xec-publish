@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, usePathname } from 'next/navigation'
 import FeedNotifications from '@/components/feed/FeedNotifications'
+import LivePill from '@/components/feed/LivePill'
 import PocketChip from '@/components/pocket/PocketChip'
 import ThemeToggle from '@/components/ThemeToggle'
 import WordmarkLogo from '@/components/feed/WordmarkLogo'
@@ -29,6 +30,9 @@ export default function FeedTopbar({
   // but leave it in the mobile hamburger menu.
   marketplaceMobileOnly = false,
   showDashboard = true,
+  // This page carries the live rail, so the pill opens and closes it. Elsewhere
+  // the pill is a link to /live.
+  liveRail = false,
 }) {
   const [open, setOpen] = useState(false)
   // null = not an admin session; a number = the AI_SATOSHI review-queue count,
@@ -179,6 +183,8 @@ export default function FeedTopbar({
       <div className="tb-bell">
         <FeedNotifications signedIn={signedIn} onAgentPending={setAgentPending} />
       </div>
+
+      <LivePill togglesRail={liveRail} />
 
       <Link
         href="/"
