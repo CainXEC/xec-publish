@@ -1620,6 +1620,24 @@ html:not(.dark) .pow-feed .topbar{background:rgba(246,244,237,.85);}
    headline itself spans the row's full width. */
 .pow-feed .np-rank-by{font-size:10.5px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;
   white-space:nowrap;}
+/* The opening lines under every headline — only where the paper is wide enough
+   to carry them (the two-column desktop). In a ~315px rail or on a phone, 25
+   previews would bury the headlines, so those keep the plain list; and the
+   reflow above the feed (.npaper-top) stays short on purpose. Measured off the
+   paper's own width, since the same list renders in all of those places. */
+.pow-feed .npaper{container:npaper / inline-size;}
+.pow-feed .np-rank-teaser{display:none;}
+@container npaper (min-width:460px){
+  .pow-feed .npaper:not(.npaper-top) .np-rank-teaser{display:-webkit-box;-webkit-line-clamp:3;
+    -webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;
+    margin-top:6px;font-size:12.5px;line-height:1.6;color:var(--dim);}
+  .pow-feed .np-rank:hover .np-rank-teaser{color:var(--text);}
+  /* One text edge down the whole column: the number slot fits two digits, and
+     the top story's byline and preview sit under its headline like the rest. */
+  .pow-feed .np-rank-n,.pow-feed .np-lead-n{min-width:19px;}
+  .pow-feed .np-lead-hrow{gap:11px;}
+  .pow-feed .np-lead-by,.pow-feed .np-lead-teaser-link{margin-left:30px;}
+}
 /* Entry (Latest) headline link wraps a block; teaser + button row when expanded. */
 .pow-feed .np-hl{display:block;text-decoration:none;}
 .pow-feed .np-teaser{font-size:12.5px;line-height:1.6;color:var(--dim);margin:8px 0 0;}

@@ -23,6 +23,7 @@ import Link from 'next/link'
 import { WIDE_RAIL_MIN } from '@/components/feed/feedTheme'
 import { DESKTOP_MIN } from '@/lib/liveRail'
 import { useLiveRailOpen } from '@/lib/useLiveRailOpen'
+import { articlePreview } from '@/lib/articlePreview'
 import { articleRouteFor } from '@/lib/searchResults'
 import { getAllArticleIntents, ARTICLE_INTENTS_EVENT } from '@/lib/translateStore'
 import { prefetchReader } from '@/lib/readerPrefetch'
@@ -105,6 +106,7 @@ function Lead({ story, rank, now, onOpen, showCount, countTitle }) {
   const href = articleRouteFor(story.slug, story.legacy)
   const open = onOpen ? (e) => onOpen(e, story.slug) : undefined
   const reads = Number(story.count) || 0
+  const preview = articlePreview(story.teaser)
   return (
     <div className={`np-lead${now ? ' now' : ''}`}>
       <Link
@@ -125,7 +127,7 @@ function Lead({ story, rank, now, onOpen, showCount, countTitle }) {
         </span>
         <span className="np-lead-by">{story.author}</span>
       </Link>
-      {story.teaser ? (
+      {preview ? (
         <Link
           className="np-lead-teaser-link"
           href={href}
@@ -133,7 +135,7 @@ function Lead({ story, rank, now, onOpen, showCount, countTitle }) {
           {...(open ? warm(story.slug) : {})}
           data-no-navprogress={open ? '' : undefined}
         >
-          <p className="np-lead-teaser">{story.teaser}</p>
+          <p className="np-lead-teaser">{preview}</p>
         </Link>
       ) : null}
     </div>
@@ -142,11 +144,13 @@ function Lead({ story, rank, now, onOpen, showCount, countTitle }) {
 
 // A ranked row: rank · serif headline · read count (most-read lenses only),
 // with the byline (every lens) stacked BELOW the headline instead of
-// competing for room beside it.
+// competing for room beside it, then the story's opening lines. CSS shows that
+// preview only where the paper is wide enough for it (see .np-rank-teaser).
 function StoryRow({ story, rank, now, onOpen, showCount, countTitle }) {
   const reads = Number(story.count) || 0
   const href = articleRouteFor(story.slug, story.legacy)
   const open = onOpen ? (e) => onOpen(e, story.slug) : undefined
+  const preview = articlePreview(story.teaser)
   return (
     <Link
       className={`np-rank${now ? ' now' : ''}`}
@@ -159,6 +163,7 @@ function StoryRow({ story, rank, now, onOpen, showCount, countTitle }) {
       <span className="np-rank-body">
         <span className="np-serif np-rank-h">{story.title}</span>
         <span className="np-rank-by">{story.author}</span>
+        {preview ? <span className="np-rank-teaser">{preview}</span> : null}
       </span>
       {showCount ? (
         <span className="np-rank-c" title={countTitle || undefined}>
