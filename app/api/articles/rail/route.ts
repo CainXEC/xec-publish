@@ -78,7 +78,7 @@ type RailStory = {
   // exposes author_account_id per post.
   authorAccountId: string | null;
   // Unlock count over the selected window (all-time for 'all'/'latest'). The
-  // ranking basis for the most-read ranges; shown as "N reads".
+  // ranking basis for the most-read ranges; shown beside the byline.
   count: number;
   comments: number;
 };

@@ -37,12 +37,13 @@ const warm = (slug) => ({
 
 const REFRESH_MS = 5 * 60_000 // publishes are rare; the ticker announces them live
 
-// The filter lenses. `title` is the read-count tooltip; Latest shows no count.
+// The filter lenses. `unlocksWhen` is the window a lens's unlock counts cover,
+// for the count's tooltip ('' = all time).
 const RANGES = [
-  { key: '24h', label: 'Most read · 24h', title: 'unlocks in the last 24 hours' },
-  { key: '7d', label: 'Most read · 7d', title: 'unlocks in the last 7 days' },
-  { key: 'all', label: 'Most read · all time', title: 'unlocks all-time' },
-  { key: 'latest', label: 'Latest', title: null },
+  { key: '24h', label: 'Most read · 24h', unlocksWhen: ' in the last 24 hours' },
+  { key: '7d', label: 'Most read · 7d', unlocksWhen: ' in the last 7 days' },
+  { key: 'all', label: 'Most read · all time', unlocksWhen: '' },
+  { key: 'latest', label: 'Latest', unlocksWhen: '' },
 ]
 // Opens on the newest article, not a most-read ranking — a fresh visitor's
 // first view of the front page is what just got published, not what's popular.
@@ -98,14 +99,39 @@ function FrontPageClock() {
   )
 }
 
-// The #1 story as a hero: rank · big serif headline · its read count to the
-// RIGHT (matching the rows below, most-read lenses only), then the byline
-// below the headline row (every lens, including Latest which has no count),
-// then a teaser.
-function Lead({ story, rank, now, onOpen, showCount, countTitle }) {
+// One count in a byline: the icon the article page uses for it, spelled out for
+// the tooltip and for screen readers.
+function Stat({ icon, n, noun, when = '' }) {
+  const count = Number(n) || 0
+  const label = `${count.toLocaleString()} ${noun}${count === 1 ? '' : 's'}${when}`
+  return (
+    <span className="np-stat" title={label}>
+      <span aria-hidden="true">
+        {icon} {count.toLocaleString()}
+      </span>
+      <span className="sr-only">{label}</span>
+    </span>
+  )
+}
+
+// Under every headline, in every lens: who wrote it, then how many unlocks and
+// comments it has. Unlocks follow the lens (they're what it ranks by), so "Most
+// read · 7d" shows the last 7 days; comments are always the full total.
+function Byline({ story, unlocksWhen, className = '' }) {
+  return (
+    <span className={`np-by ${className}`}>
+      <span className="np-by-name">{story.author}</span>
+      <Stat icon="🔓" n={story.count} noun="unlock" when={unlocksWhen} />
+      <Stat icon="💬" n={story.comments} noun="comment" />
+    </span>
+  )
+}
+
+// The #1 story as a hero: rank · big serif headline, then the byline below the
+// headline row, then a teaser.
+function Lead({ story, rank, now, onOpen, unlocksWhen }) {
   const href = articleRouteFor(story.slug, story.legacy)
   const open = onOpen ? (e) => onOpen(e, story.slug) : undefined
-  const reads = Number(story.count) || 0
   const preview = articlePreview(story.teaser)
   return (
     <div className={`np-lead${now ? ' now' : ''}`}>
@@ -119,13 +145,8 @@ function Lead({ story, rank, now, onOpen, showCount, countTitle }) {
         <span className="np-lead-hrow">
           <span className="np-lead-n">{rank}</span>
           <span className="np-serif np-lead-h">{story.title}</span>
-          {showCount ? (
-            <span className="np-lead-c" title={countTitle || undefined}>
-              {reads.toLocaleString()}
-            </span>
-          ) : null}
         </span>
-        <span className="np-lead-by">{story.author}</span>
+        <Byline story={story} unlocksWhen={unlocksWhen} className="np-lead-by" />
       </Link>
       {preview ? (
         <Link
@@ -142,12 +163,11 @@ function Lead({ story, rank, now, onOpen, showCount, countTitle }) {
   )
 }
 
-// A ranked row: rank · serif headline · read count (most-read lenses only),
-// with the byline (every lens) stacked BELOW the headline instead of
-// competing for room beside it, then the story's opening lines. CSS shows that
-// preview only where the paper is wide enough for it (see .np-rank-teaser).
-function StoryRow({ story, rank, now, onOpen, showCount, countTitle }) {
-  const reads = Number(story.count) || 0
+// A ranked row: rank · serif headline, with the byline and its counts stacked
+// BELOW the headline instead of competing for room beside it, then the story's
+// opening lines. CSS shows that preview only where the paper is wide enough for
+// it (see .np-rank-teaser).
+function StoryRow({ story, rank, now, onOpen, unlocksWhen }) {
   const href = articleRouteFor(story.slug, story.legacy)
   const open = onOpen ? (e) => onOpen(e, story.slug) : undefined
   const preview = articlePreview(story.teaser)
@@ -162,14 +182,9 @@ function StoryRow({ story, rank, now, onOpen, showCount, countTitle }) {
       <span className="np-rank-n">{rank}</span>
       <span className="np-rank-body">
         <span className="np-serif np-rank-h">{story.title}</span>
-        <span className="np-rank-by">{story.author}</span>
+        <Byline story={story} unlocksWhen={unlocksWhen} />
         {preview ? <span className="np-rank-teaser">{preview}</span> : null}
       </span>
-      {showCount ? (
-        <span className="np-rank-c" title={countTitle || undefined}>
-          {reads.toLocaleString()}
-        </span>
-      ) : null}
     </Link>
   )
 }
@@ -261,8 +276,7 @@ export default function ArticleRail({
   }
 
   const stories = (data?.stories ?? []).map(withTitle)
-  const showCount = range !== 'latest'
-  const countTitle = RANGE_BY_KEY[range]?.title ?? null
+  const unlocksWhen = RANGE_BY_KEY[range]?.unlocksWhen ?? ''
 
   const onRangeChange = (e) => {
     setRange(e.target.value)
@@ -294,8 +308,7 @@ export default function ArticleRail({
           rank={1}
           now={isNow(head)}
           onOpen={onOpen}
-          showCount={showCount}
-          countTitle={countTitle}
+          unlocksWhen={unlocksWhen}
         />
         {visibleRest.map((s, i) => (
           <StoryRow
@@ -304,8 +317,7 @@ export default function ArticleRail({
             rank={i + 2}
             now={isNow(s)}
             onOpen={onOpen}
-            showCount={showCount}
-            countTitle={countTitle}
+            unlocksWhen={unlocksWhen}
           />
         ))}
         {hiddenRest.length > 0 ? (
@@ -321,8 +333,7 @@ export default function ArticleRail({
                   rank={i + 2 + visibleRest.length}
                   now={isNow(s)}
                   onOpen={onOpen}
-                  showCount={showCount}
-                  countTitle={countTitle}
+                  unlocksWhen={unlocksWhen}
                 />
               ))}
             </div>

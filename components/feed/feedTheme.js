@@ -1549,7 +1549,6 @@ html:not(.dark) .pow-feed .topbar{background:rgba(246,244,237,.85);}
 .pow-feed .np-meta{font-size:10.5px;color:var(--dim);line-height:1.5;display:flex;justify-content:space-between;align-items:baseline;gap:10px;}
 .pow-feed .np-author{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .pow-feed .np-price{color:var(--neon);white-space:nowrap;flex:none;}
-.pow-feed .np-stat{white-space:nowrap;font-variant-numeric:tabular-nums;}
 .pow-feed .np-sec{font-size:10.5px;letter-spacing:.22em;text-transform:uppercase;color:var(--dim);
   border-bottom:1px solid var(--line);padding:16px 0 5px;}
 /* Front-page lens filter: a bare <select> dressed as a section heading — same
@@ -1581,9 +1580,8 @@ html:not(.dark) .pow-feed .topbar{background:rgba(246,244,237,.85);}
    preview. The whole thing opens the story (no buttons); unlock lives inside. */
 .pow-feed .np-lead{padding:13px 0 15px;border-bottom:1px solid var(--line);}
 .pow-feed .np-lead-hl{display:block;}
-/* Hero as rank #1 of the most-read list: a neon number, the big serif headline
-   taking the middle, and its 7-day read count at the right — the same
-   [rank] headline [reads] layout as the ranked rows below, sized up. */
+/* Hero as rank #1 of the list: a neon number, then the serif headline — the same
+   [rank] headline layout as the ranked rows below. */
 .pow-feed .np-lead-hrow{display:flex;align-items:baseline;gap:12px;}
 /* The #1's rank number matches the 2–7 rows' number (.np-rank-n), not the big
    lead title — so all the most-read numbers read as one consistent column. */
@@ -1594,11 +1592,15 @@ html:not(.dark) .pow-feed .topbar{background:rgba(246,244,237,.85);}
    real hyphen at a wrap in a long word; overflow-wrap:anywhere is the fallback
    that still fits an unbreakable token (e.g. a bare domain). */
 .pow-feed .np-lead-h{flex:1;min-width:0;font-size:14.5px;line-height:1.3;color:var(--text);overflow-wrap:anywhere;hyphens:auto;}
-.pow-feed .np-lead-c{flex:none;font-size:10.5px;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap;}
-/* Byline: below the headline row (every lens, matching .np-rank-by), left-
-   indented to align under the headline rather than the rank number. */
-.pow-feed .np-lead-by{display:block;margin:4px 0 0 25px;font-size:10.5px;color:var(--dim);
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+/* The byline line under every headline: author, then unlock and comment counts.
+   Only the author may shrink — a long one ends in "…" rather than pushing the
+   counts off the edge of the narrow rail. */
+.pow-feed .np-by{display:flex;align-items:baseline;gap:10px;font-size:10.5px;color:var(--dim);
+  white-space:nowrap;}
+.pow-feed .np-by-name{min-width:0;overflow:hidden;text-overflow:ellipsis;}
+.pow-feed .np-stat{flex:none;font-variant-numeric:tabular-nums;}
+/* The lead's byline is indented to sit under its headline, not its number. */
+.pow-feed .np-lead-by{margin:4px 0 0 25px;}
 .pow-feed .np-lead-hl:hover .np-lead-h{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px;}
 .pow-feed .np-lead-teaser-link{display:block;margin-top:9px;}
 .pow-feed .np-lead-teaser{font-size:12.5px;line-height:1.6;color:var(--dim);margin:0;
@@ -1632,10 +1634,6 @@ html:not(.dark) .pow-feed .topbar{background:rgba(246,244,237,.85);}
 .pow-feed .np-rank-h{font-size:14.5px;line-height:1.3;color:var(--text);overflow-wrap:anywhere;hyphens:auto;}
 .pow-feed .np-rank:hover .np-rank-h{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px;}
 .pow-feed .np-rank-c{flex:none;font-size:10.5px;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap;}
-/* Byline sits BELOW the headline (not beside it, every lens), so the
-   headline itself spans the row's full width. */
-.pow-feed .np-rank-by{font-size:10.5px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;
-  white-space:nowrap;}
 /* The opening lines under every headline (PAPER_PREVIEWS), in the two places with
    room for them: a paper at least 460px wide (the two-column desktop — measured
    off the paper itself, since the same list renders at several widths), and
