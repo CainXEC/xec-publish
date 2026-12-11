@@ -461,7 +461,9 @@ html:not(.dark) .pow-article .delbtn{border-color:var(--line);}
 html:not(.dark) .pow-article .delbtn:hover:not(:disabled){border-color:var(--no);color:var(--no);box-shadow:none;}
 
 /* ---- desktop shell: the story keeps the newspaper spread ----
-   Two columns from 1100: the front page + the story (264+18+760+40=1082).
+   Two columns from 1100: the front page + the story (264+18+760+40=1082). The
+   story keeps its reading width; the front page takes whatever's left out to
+   the hamburger's edge.
    With the live rail open (the top bar's pill — lib/liveRail.js) the ticker
    takes the front page's place, and from 1520 both fit
    (300+18+760+18+330+40=1466). The top bar is the same width open or closed,
@@ -487,6 +489,7 @@ html:not(.dark) .pow-article .delbtn:hover:not(:disabled){border-color:var(--no)
 @media (min-width:1520px){
   .pow-article .topbar-host.pow-feed{max-width:1466px;}
   .pow-article .topbar-host .topbar{max-width:1466px;}
+  .pow-article .art-cols{grid-template-columns:minmax(264px,648px) 760px;}
   html[data-live-rail="open"] .pow-article .art-cols{grid-template-columns:300px 760px 330px;}
   html[data-live-rail="open"] .pow-article .art-left{display:block;}
 }

@@ -1483,20 +1483,23 @@ html:not(.dark) .pow-feed .topbar{background:rgba(246,244,237,.85);}
   .pow-feed .feed-left{display:block;position:sticky;top:76px;align-self:start;
     max-height:calc(100dvh - 96px);overflow-y:auto;}
 }
-/* Live rail CLOSED (the default — see lib/liveRail.js): two columns, the front
-   page and the feed. Dropping the third column frees enough room for the front
-   page to join at 1100 instead of ${WIDE_RAIL_MIN}, and to sit wider than it does in
-   the three-column tier. Only .live-shell pages (home, thread, forum) collapse;
-   a profile's economy rail and the article editor's preview share .has-rail but
-   always keep their right column. 380 + 18 + 640 + 40 = 1078, inside 1100.
-   The top bar deliberately does NOT follow the columns' width: it's the same
-   open or closed, so the pill stays under the cursor that just clicked it. */
-@media (min-width:1100px) and (max-width:${WIDE_RAIL_MIN - 1}px){
-  .pow-feed.has-rail.live-shell .topbar{max-width:1078px;}
-}
+/* Live rail CLOSED (the default — see lib/liveRail.js): two equal columns, the
+   front page and the feed, filling the top bar's content width so their outer
+   edges line up with the hamburger and the theme toggle. At full size that's
+   644px each, so the feed keeps the 640 reading width it has everywhere else;
+   below 1346 both shrink together. Dropping the third column also frees enough
+   room for the front page to join at 1100 instead of ${WIDE_RAIL_MIN}. Only
+   .live-shell pages (home, thread, forum) collapse; a profile's economy rail and
+   the article editor's preview share .has-rail but always keep their right
+   column.
+   The top bar deliberately does NOT follow the columns when the rail opens: it's
+   the same width either way, so the pill stays under the cursor that just
+   clicked it. 1346 matches the three-column tier's bar above. */
 @media (min-width:1100px){
+  .pow-feed.has-rail.live-shell .topbar{max-width:1346px;}
   html:not([data-live-rail="open"]) .pow-feed.live-shell .feed-cols{
-    grid-template-columns:380px 640px;gap:18px;padding:0 20px;}
+    grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;
+    max-width:1346px;margin:0 auto;padding:0 20px;}
   html:not([data-live-rail="open"]) .pow-feed.live-shell .feed-left{
     display:block;position:sticky;top:76px;align-self:start;
     max-height:calc(100dvh - 96px);overflow-y:auto;}
