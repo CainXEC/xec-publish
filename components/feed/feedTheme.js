@@ -6,6 +6,8 @@
 //  drop <style>{FEED_CSS}</style> once near the top.
 // =============================================================================
 
+import { DESKTOP_MIN } from '@/lib/liveRail'
+
 // The width at which the front page (left rail) joins the shell. A standard
 // Windows laptop is 1366px wide, or 1280 CSS px at the 1920×1080/150% scaling
 // Windows ships by default — both used to fall under the old 1400 floor and
@@ -15,6 +17,20 @@
 // EXPORTED because ArticleRail matchMedia()s the same number to decide whether
 // to fetch: if the two ever disagree, the rail renders as an empty box.
 export const WIDE_RAIL_MIN = 1280
+
+// Previews under every front page headline. Interpolated into FEED_CSS twice (a
+// container query and a media query can't share a block) — see .np-rank-teaser.
+const PAPER_PREVIEWS = `
+  .pow-feed .npaper:not(.npaper-top) .np-rank-teaser{display:-webkit-box;-webkit-line-clamp:3;
+    -webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;
+    margin-top:6px;font-size:12.5px;line-height:1.6;color:var(--dim);}
+  .pow-feed .np-rank:hover .np-rank-teaser{color:var(--text);}
+  /* One text edge down the whole column: the number slot fits two digits, and
+     the top story's byline and preview sit under its headline like the rest. */
+  .pow-feed .np-rank-n,.pow-feed .np-lead-n{min-width:19px;}
+  .pow-feed .np-lead-hrow{gap:11px;}
+  .pow-feed .np-lead-by,.pow-feed .np-lead-teaser-link{margin-left:30px;}
+`
 
 export const FEED_CSS = `
 @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&display=swap');
@@ -1620,23 +1636,18 @@ html:not(.dark) .pow-feed .topbar{background:rgba(246,244,237,.85);}
    headline itself spans the row's full width. */
 .pow-feed .np-rank-by{font-size:10.5px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;
   white-space:nowrap;}
-/* The opening lines under every headline — only where the paper is wide enough
-   to carry them (the two-column desktop). In a ~315px rail or on a phone, 25
-   previews would bury the headlines, so those keep the plain list; and the
-   reflow above the feed (.npaper-top) stays short on purpose. Measured off the
-   paper's own width, since the same list renders in all of those places. */
+/* The opening lines under every headline (PAPER_PREVIEWS), in the two places with
+   room for them: a paper at least 460px wide (the two-column desktop — measured
+   off the paper itself, since the same list renders at several widths), and
+   everything below the desktop shell, where the Paper tab is the whole screen.
+   The exception is the ~315px rail of the three-column desktop, where 25
+   previews would bury the headlines. */
 .pow-feed .npaper{container:npaper / inline-size;}
 .pow-feed .np-rank-teaser{display:none;}
-@container npaper (min-width:460px){
-  .pow-feed .npaper:not(.npaper-top) .np-rank-teaser{display:-webkit-box;-webkit-line-clamp:3;
-    -webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;
-    margin-top:6px;font-size:12.5px;line-height:1.6;color:var(--dim);}
-  .pow-feed .np-rank:hover .np-rank-teaser{color:var(--text);}
-  /* One text edge down the whole column: the number slot fits two digits, and
-     the top story's byline and preview sit under its headline like the rest. */
-  .pow-feed .np-rank-n,.pow-feed .np-lead-n{min-width:19px;}
-  .pow-feed .np-lead-hrow{gap:11px;}
-  .pow-feed .np-lead-by,.pow-feed .np-lead-teaser-link{margin-left:30px;}
+@container npaper (min-width:460px){${PAPER_PREVIEWS}}
+@media (max-width:${DESKTOP_MIN - 1}px){${PAPER_PREVIEWS}
+  /* A phone's lines are half as long, so it takes one more to say as much. */
+  .pow-feed .npaper:not(.npaper-top) .np-rank-teaser{-webkit-line-clamp:4;}
 }
 /* Entry (Latest) headline link wraps a block; teaser + button row when expanded. */
 .pow-feed .np-hl{display:block;text-decoration:none;}
