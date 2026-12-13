@@ -1,11 +1,11 @@
 'use client'
 
 import Link from 'next/link'
-import { tokenizeContent } from '@/lib/contentLinks'
+import { mentionLabel, tokenizeContent } from '@/lib/contentLinks'
 
 /**
  * Render a plain-text feed body with the inline links the feed allows:
- * @handle mentions link to /@handle, same-site URLs (proofofwriting.com) link to
+ * @handle mentions link to /@handle (an @address mention too, shown shortened), same-site URLs (proofofwriting.com) link to
  * their relative path, and an X/Twitter or e.cash URL is a live OUTBOUND link
  * (opens in a new tab — the allowed external hosts, no embed). All other text —
  * including any other EXTERNAL URL — is emitted verbatim (JSX-escaped), so it
@@ -24,7 +24,7 @@ export default function FeedBody({ text }) {
     if (t.type === 'mention') {
       return (
         <Link key={i} href={`/@${t.handle}`} className="mention" onClick={(e) => e.stopPropagation()}>
-          {t.value}
+          {mentionLabel(t.handle)}
         </Link>
       )
     }

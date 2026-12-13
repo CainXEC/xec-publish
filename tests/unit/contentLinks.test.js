@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
+  clampBody,
+  mentionLabel,
   tokenizeContent,
   tokenizeUrls,
   externalUrlHref,
@@ -146,5 +148,48 @@ describe('tokenizeContent — X + e.cash links go live, other externals stay ine
     expect(toks.filter((t) => t.type === 'extlink')).toHaveLength(2)
     // the absolute on-site URL becomes an internal link (href = relative path)
     expect(toks.some((t) => t.type === 'link' && t.href === '/posts/hello')).toBe(true)
+  })
+})
+
+describe('address mentions', () => {
+  const address = 'qpzu3sjakdm8t3r0c6mgp6q8w7pxkf6v5cr2yhx4km'
+
+  it('shortens an address on screen and leaves handles alone', () => {
+    expect(mentionLabel(address)).toBe('@qpzu3sja…x4km')
+    expect(mentionLabel('alice')).toBe('@alice')
+  })
+
+  it("links the whole account in a leaderboard row, handle or not", async () => {
+    const { displayIdentity } = await import('@/lib/powRewards/scoreboard')
+    const row = (who) => tokenizeContent(`2. ${who} — 139`).filter((t) => t.type === 'mention')
+    expect(row(displayIdentity(null, `ecash:${address}`)).map((t) => t.handle)).toEqual([address])
+    expect(row(displayIdentity('cain', `ecash:${address}`)).map((t) => t.handle)).toEqual(['cain'])
+  })
+})
+
+describe('clampBody', () => {
+  it('returns short text untouched', () => {
+    expect(clampBody('hello', 10)).toBe('hello')
+    expect(clampBody(null, 10)).toBe('')
+  })
+
+  it('cuts plain text at the limit', () => {
+    expect(clampBody('one two three', 9)).toBe('one two t…')
+  })
+
+  it('never leaves half a mention or URL, which would link to the wrong page', () => {
+    expect(clampBody('thanks @satositukusoto and all', 14)).toBe('thanks…')
+    expect(clampBody('see https://www.proofofwriting.com/posts/hello now', 30)).toBe('see…')
+  })
+
+  it('counts an address mention at the length it is shown', () => {
+    const at = `@${'q'.repeat(42)}`
+    expect(clampBody(`1. ${at} — 10`, 25)).toBe(`1. ${at} — 10`)
+    expect(clampBody(`1. ${at} — 10 and then some more`, 25)).toBe(`1. ${at} — 10 an…`)
+    expect(clampBody(`one two three ${at}`, 18)).toBe('one two three…')
+  })
+
+  it('keeps a mention that ends right at the limit', () => {
+    expect(clampBody('thanks @alice and all', 13)).toBe('thanks @alice…')
   })
 })

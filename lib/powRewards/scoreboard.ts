@@ -18,13 +18,12 @@ import { contributionRows, type ContributionRow } from "./contribution";
 import { buildResolver, handlesFor, primaryAddresses } from "./accounts";
 import { adminDb } from "@/lib/db";
 
-/** "@handle" if held, else a truncated ecash address — the public display identity. */
-function displayIdentity(handle: string | null, address: string | undefined): string {
+/** "@handle" if held, else "@<address>" — the public display identity. The address
+ *  is given in full because the herald posts this text as is, and the feed only
+ *  links a whole address (it shortens it on screen itself). */
+export function displayIdentity(handle: string | null, address: string | undefined): string {
   if (handle) return `@${handle}`;
-  if (address) {
-    const bare = address.replace(/^ecash:/, "");
-    return `${bare.slice(0, 8)}…${bare.slice(-4)}`;
-  }
+  if (address) return `@${address.replace(/^ecash:/, "")}`;
   return "an eCash writer";
 }
 
@@ -58,7 +57,7 @@ export interface ScoreboardEntry {
   rank: number;
   accountId: string;
   handle: string | null;
-  /** "@handle" or a truncated address — ready to show in a post. */
+  /** "@handle" or "@<address>" — ready to put in a post. */
   display: string;
   contributionScore: number;
   economicScore: number;

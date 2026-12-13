@@ -24,7 +24,7 @@ import {
   hydratePinned,
 } from '@/lib/pinnedStore'
 import { extractArticleSlug, stripArticleLink } from '@/lib/articleLinks'
-import { extractFeedPostTxid, stripFeedPostLink } from '@/lib/contentLinks'
+import { clampBody, extractFeedPostTxid, stripFeedPostLink } from '@/lib/contentLinks'
 import { extractForumSlug, stripForumLink } from '@/lib/forumLinks'
 import { youTubeIdForPost, stripYouTubeLink } from '@/lib/youtubeLinks'
 import YouTubeEmbed from '@/components/feed/YouTubeEmbed'
@@ -298,9 +298,9 @@ export default function FeedPost({ post, onReplied, onQuoted, viewerAccountId = 
   displayBody = extractForumSlug(displayBody) ? stripForumLink(displayBody) : displayBody
   displayBody = ytId ? stripYouTubeLink(displayBody) : displayBody
   displayBody = xId ? stripXPostLink(displayBody) : displayBody
-  const isLong = displayBody.length > FEED_CLAMP_CHARS
-  const shownBody =
-    !isLong || expanded ? displayBody : `${displayBody.slice(0, FEED_CLAMP_CHARS).trimEnd()}…`
+  const clampedBody = clampBody(displayBody, FEED_CLAMP_CHARS)
+  const isLong = clampedBody !== displayBody
+  const shownBody = expanded ? displayBody : clampedBody
 
   const isOwn =
     !post.deleted &&
