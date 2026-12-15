@@ -86,6 +86,21 @@ function dispatch(msg: WsMsgClient) {
   }
 }
 
+// chronik-client remembers subscriptions in `ws.subs`, and after every (re)open
+// it re-sends them by calling subscribeTo…() on each — which APPENDS each one to
+// that same list again. So the list doubles per reconnect. A laptop asleep with
+// the tab open reconnects on every maintenance wake; ~25 reconnects later one
+// reopen queues 30M+ frames and Chrome kills the tab ("Aw, Snap! Error code: 5").
+// Collapse the list back to one of each as soon as the socket has re-subscribed.
+// This also makes unsubscribe work after a reconnect: it removes a single copy.
+// (Fixed inside chronik-client 4.4.0; with that version this is a no-op.)
+function dropDuplicateSubs(ws: WsEndpoint) {
+  ws.subs.lokadIds = [...new Set(ws.subs.lokadIds)];
+  ws.subs.scripts = [
+    ...new Map(ws.subs.scripts.map((s) => [`${s.scriptType}:${s.payload}`, s])).values(),
+  ];
+}
+
 // Create + connect the shared socket once, then keep it warm for the session.
 // Subscriptions added before it opens are queued by chronik-client and flushed
 // on open, so callers never need to await this.
@@ -101,6 +116,8 @@ function ensureSocket(): WsEndpoint | null {
     const ws = client().ws({
       autoReconnect: true,
       onMessage: dispatch,
+      // Runs right after each (re)open has re-sent the subscriptions.
+      onConnect: () => { if (_ws) dropDuplicateSubs(_ws); },
       // A tx may have landed while the socket was down — nudge every active
       // watcher to run one immediate check (subs are re-sent automatically).
       onReconnect: () => dispatchWake(),
