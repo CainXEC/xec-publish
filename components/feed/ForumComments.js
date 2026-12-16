@@ -11,6 +11,8 @@ import YouTubeEmbed from '@/components/feed/YouTubeEmbed'
 import { youTubeIdForPost, stripYouTubeLink } from '@/lib/youtubeLinks'
 import XEmbed from '@/components/feed/XEmbed'
 import { xPostIdForPost, stripXPostLink } from '@/lib/xLinks'
+import EgiftEmbed from '@/components/feed/EgiftEmbed'
+import { egiftHrefForPost, stripEgiftLink } from '@/lib/egiftLinks'
 
 function truncateAddress(addr) {
   const t = String(addr ?? '').trim()
@@ -68,6 +70,8 @@ function CommentNode({ comment, childrenByParent, viewerAccountId, onReplyAdded,
   const xId = xPostIdForPost(comment)
   let shownBody = ytId ? stripYouTubeLink(rawBody) : rawBody
   if (xId) shownBody = stripXPostLink(shownBody)
+  const giftHref = egiftHrefForPost(comment)
+  if (giftHref) shownBody = stripEgiftLink(shownBody)
 
   return (
     <div
@@ -110,6 +114,7 @@ function CommentNode({ comment, childrenByParent, viewerAccountId, onReplyAdded,
             ) : null}
             <YouTubeEmbed id={ytId} />
             <XEmbed id={xId} />
+            <EgiftEmbed href={giftHref} />
           </>
         )}
 

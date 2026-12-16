@@ -18,6 +18,7 @@ import { adminDb } from "@/lib/db";
 import { priceForHandle } from "@/lib/handlePricing";
 import { displayHandlesByAccountId } from "@/lib/authorDisplayHandles";
 import { FORUM_CREATE_FEE_XEC } from "@/lib/forums";
+import { labelEgiftLinks } from "@/lib/egiftLinks";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -71,7 +72,7 @@ export type ActivityItem = {
 };
 
 const snippet = (s: unknown, n = 56) => {
-  const t = String(s ?? "").replace(/\s+/g, " ").trim();
+  const t = labelEgiftLinks(String(s ?? "")).replace(/\s+/g, " ").trim();
   if (!t) return null;
   return t.length > n ? `${t.slice(0, n - 1)}…` : t;
 };

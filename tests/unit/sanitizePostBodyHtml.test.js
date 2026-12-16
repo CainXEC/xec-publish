@@ -91,6 +91,19 @@ describe('sanitizePostBodyHtml', () => {
       expect(out).not.toContain('<script')
     })
 
+    it('drops a data-egift that is anything but one gift link', () => {
+      const key = '1.8.AAAAAAAAAAAAAAAAAAAAAA.terminal'
+      for (const bad of [
+        'javascript:alert(1)',
+        `https://evil.com/terminal/#${key}`,
+        `javascript:alert(1)// https://egift.cash/terminal/#${key}`,
+        '',
+      ]) {
+        const out = sanitizePostBodyHtml(`<div class="egift-slot" data-egift="${bad}"></div>`)
+        expect(out).toBe('<div class="egift-slot"></div>')
+      }
+    })
+
     it('still strips any other class', () => {
       expect(sanitizePostBodyHtml('<div class="pow-feed">x</div>')).toBe('<div>x</div>')
     })

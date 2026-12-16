@@ -39,6 +39,8 @@ import ForumComments from '@/components/feed/ForumComments'
 import YouTubeEmbed from '@/components/feed/YouTubeEmbed'
 import { xPostIdForPost, stripXPostLink } from '@/lib/xLinks'
 import XEmbed from '@/components/feed/XEmbed'
+import { egiftHrefForPost, stripEgiftLink } from '@/lib/egiftLinks'
+import EgiftEmbed from '@/components/feed/EgiftEmbed'
 import { FEED_ACTION } from '@/lib/feedProtocol'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { FEED_CSS } from '@/components/feed/feedTheme'
@@ -113,7 +115,7 @@ function ancestorText(content, ytId, xId) {
   let text = displayTextFor(content)
   if (ytId) text = stripYouTubeLink(text)
   if (xId) text = stripXPostLink(text)
-  return text
+  return stripEgiftLink(text)
 }
 
 function AncestorNode({ post, top = false, onOpenThread = null }) {
@@ -215,6 +217,7 @@ function AncestorNode({ post, top = false, onOpenThread = null }) {
         ) : null}
         {!post.deleted && ancestorYtId ? <YouTubeEmbed id={ancestorYtId} /> : null}
         {!post.deleted && ancestorXId ? <XEmbed id={ancestorXId} /> : null}
+        <EgiftEmbed href={egiftHrefForPost(post)} />
       </div>
     </div>
   )
@@ -556,6 +559,7 @@ export default function FeedThreadClient({
                     let focusText = displayTextFor(post.content)
                     if (ytId) focusText = stripYouTubeLink(focusText)
                     if (xPostIdForPost(post)) focusText = stripXPostLink(focusText)
+                    if (egiftHrefForPost(post)) focusText = stripEgiftLink(focusText)
                     return focusText ? (
                       <p className="focusbody">
                         <FeedBody text={translated ?? focusText} />
@@ -579,6 +583,7 @@ export default function FeedThreadClient({
                   <ForumCard card={post.forumCard ?? null} content={post.content} />
                   <YouTubeEmbed id={youTubeIdForPost(post)} />
                   <XEmbed id={xPostIdForPost(post)} />
+                  <EgiftEmbed href={egiftHrefForPost(post)} />
                 </>
               )}
               <div className="actions">

@@ -4,6 +4,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import Link from 'next/link'
 import { priceFeedPost, FEED_MAX_CHARS } from '@/lib/feedPricing'
 import { tokenizeContent } from '@/lib/contentLinks'
+import { egiftLinkLabel } from '@/lib/egiftLinks'
 import TranslateButton from '@/components/TranslateButton'
 import CommentReactions from '@/components/feed/CommentReactions'
 import EmojiPicker from '@/components/EmojiPicker'
@@ -67,7 +68,7 @@ function CommentBody({ text }) {
       // against tab-nabbing + referrer/SEO leakage (same as the feed).
       return (
         <a key={i} href={t.href} target="_blank" rel="noopener noreferrer nofollow">
-          {t.value}
+          {egiftLinkLabel(t.href) ?? t.value}
         </a>
       )
     }

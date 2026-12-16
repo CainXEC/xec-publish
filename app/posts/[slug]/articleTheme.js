@@ -120,8 +120,8 @@ export const ARTICLE_CSS = `
    transform drops in (lib/articleBodyLinks), filled by ArticleProse → XEmbed.
    The :not(:where(.xembed …)) guards on the p/img rules keep this page's prose
    typography out of the card without changing those rules' specificity. */
-.pow-article .prose .xembed-slot{margin:1.4em 0;}
-.pow-article .prose .xembed-slot .xembed{margin:0;}
+.pow-article .prose :is(.xembed-slot,.egift-slot){margin:1.4em 0;}
+.pow-article .prose :is(.xembed-slot .xembed,.egift-slot .egift){margin:0;}
 /* Book-style justified body text: the running text fills the column to BOTH
    margins (a crisp right edge like the comment cards, not a ragged one).
    hyphens:auto keeps the inter-word spacing even — important on the narrow

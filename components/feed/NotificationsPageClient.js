@@ -13,6 +13,7 @@ import {
   isConversationalNotif,
 } from '@/lib/notifFormat'
 import { broadcastNotificationsRead } from '@/lib/notifSync'
+import { labelEgiftLinks } from '@/lib/egiftLinks'
 
 // Types that can carry their own full text inline (never grouped — see
 // GROUPABLE_TYPES in lib/notifFormat). A FEED mention shows the post you were
@@ -74,8 +75,9 @@ const BODY_CLAMP_CHARS = 280
  *  clamps with a Show more/less toggle, matching the feed's own pattern. The
  *  whole row is a Link (see below), so the button must preventDefault +
  *  stopPropagation or clicking it would navigate away instead of expanding. */
-function ClampedBody({ text }) {
+function ClampedBody({ text: raw }) {
   const [expanded, setExpanded] = useState(false)
+  const text = labelEgiftLinks(raw)
   if (!text) return null
   const isLong = text.length > BODY_CLAMP_CHARS
   const shown = !isLong || expanded ? text : `${text.slice(0, BODY_CLAMP_CHARS).trimEnd()}…`

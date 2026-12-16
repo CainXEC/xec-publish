@@ -87,6 +87,21 @@ describe('translateArticleHtml', () => {
   })
 })
 
+it('never shows the model the key of a gift link, and gives it back intact', async () => {
+  const gift = 'https://egift.cash/fir/#1.0.Aa0-_bCdEfGhIjKlMnOpQr.fir'
+  const asked = () => JSON.stringify(reply.mock.calls)
+
+  reply.mockResolvedValue(says('Enjoy: https://egift.cash/1'))
+  expect(await translatePlain(`Disfruta: ${gift}`, 'English')).toBe(`Enjoy: ${gift}`)
+
+  // A card inside a block with words goes to the model along with that block.
+  const item = (text, href) => `<ul><li><p>${text}</p><div class="egift-slot" data-egift="${href}"></div></li></ul>`
+  reply.mockResolvedValue(says(item('for you', 'https://egift.cash/1')))
+  const out = await translateArticleHtml(item('para ti', gift), 'English')
+  expect(out.html).toBe(item('for you', gift))
+  expect(asked()).not.toContain('Aa0-_bCdEfGhIjKlMnOpQr')
+})
+
 describe('translatePlain', () => {
   it('returns the reply text', async () => {
     reply.mockResolvedValue(says('usa inglés'))

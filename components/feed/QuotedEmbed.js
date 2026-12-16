@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import HandleCardImage from '@/components/HandleCardImage'
 import { isSelectingWithin, wasDrag } from '@/lib/selectionGuard'
+import { labelEgiftLinks } from '@/lib/egiftLinks'
 
 function truncateAddress(addr) {
   const t = String(addr ?? '').trim()
@@ -45,7 +46,7 @@ export default function QuotedEmbed({ post, interactive = true, onOpenThread = n
     return <div className="quoted quoted-gone">Quoted post unavailable.</div>
   }
 
-  const body = typeof post.content === 'string' ? post.content : ''
+  const body = labelEgiftLinks(post.content)
   const shown =
     body.length > QUOTE_CLAMP_CHARS ? `${body.slice(0, QUOTE_CLAMP_CHARS).trimEnd()}…` : body
 

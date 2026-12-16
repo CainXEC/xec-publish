@@ -3,13 +3,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import XEmbed from '@/components/feed/XEmbed'
+import EgiftEmbed from '@/components/feed/EgiftEmbed'
+import { extractEgiftHref } from '@/lib/egiftLinks'
+
+const SLOTS = 'div.xembed-slot[data-x-id], div.egift-slot[data-egift]'
 
 /**
- * An article body: the server-sanitized HTML, plus the one piece of it that has
- * to be live React — embedded X posts. The stored body only holds an empty
- * placeholder per post (`<div class="xembed-slot" data-x-id="…">`, see
- * lib/articleBodyLinks); after the HTML is in the DOM, each placeholder gets an
- * XEmbed card portaled into it. Re-scans whenever the HTML changes (a
+ * An article body: the server-sanitized HTML, plus the pieces of it that have
+ * to be live React — embedded X posts and eGift cards. The stored body only
+ * holds an empty placeholder for each (`<div class="xembed-slot" data-x-id="…">`,
+ * `<div class="egift-slot" data-egift="…">`, see lib/articleBodyLinks); after the
+ * HTML is in the DOM, each placeholder gets its card portaled into it. Re-scans whenever the HTML changes (a
  * translation swap, an unlock revealing the rest), since React replaces the
  * whole subtree — and every placeholder — when it re-sets innerHTML.
  *
@@ -31,14 +35,16 @@ export default function ArticleProse({ html, className = 'prose' }) {
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     const root = ref.current
-    if (!root || !html || !html.includes('xembed-slot')) {
+    if (!root || !html || !/xembed-slot|egift-slot/.test(html)) {
       setSlots((prev) => (prev.length ? [] : prev))
       return
     }
     const found = []
-    for (const el of root.querySelectorAll('div.xembed-slot[data-x-id]')) {
+    for (const el of root.querySelectorAll(SLOTS)) {
+      const gift = extractEgiftHref(el.getAttribute('data-egift'))
       const id = el.getAttribute('data-x-id') || ''
-      if (/^\d{1,20}$/.test(id)) found.push({ el, id })
+      if (gift) found.push({ el, key: gift, card: <EgiftEmbed href={gift} /> })
+      else if (/^\d{1,20}$/.test(id)) found.push({ el, key: id, card: <XEmbed id={id} /> })
     }
     setSlots(found)
   }, [html])
@@ -47,7 +53,7 @@ export default function ArticleProse({ html, className = 'prose' }) {
   return (
     <>
       <div ref={ref} className={className} dangerouslySetInnerHTML={inner} />
-      {slots.map(({ el, id }, i) => createPortal(<XEmbed id={id} />, el, `${i}-${id}`))}
+      {slots.map(({ el, key, card }, i) => createPortal(card, el, `${i}-${key}`))}
     </>
   )
 }

@@ -27,6 +27,7 @@ import { getClientIp, rateLimit, getRedis } from '@/lib/rateLimit'
 import { normalizeLang, langName } from '@/lib/translateLangs'
 import { resolveCommenter } from '@/lib/commentGate'
 import { translateArticleHtml, translatePlain } from '@/lib/translateText'
+import { stripEgiftLink } from '@/lib/egiftLinks'
 
 const CACHE_TTL_SECS = 7 * 24 * 60 * 60 // 7 days
 // Bump when the model or prompt changes, so old cached translations are redone.
@@ -118,6 +119,8 @@ export async function POST(request) {
       if (post.card_kind === 'poll' && Array.isArray(post.card_meta?.options)) {
         pollOptions = post.card_meta.options
       }
+      // A gift link shows as a card under the translation, not inside it.
+      sourceText = stripEgiftLink(sourceText) || sourceText
     } else if (kind === 'comment') {
       const supabase = adminDb()
       const { data: comment } = await supabase

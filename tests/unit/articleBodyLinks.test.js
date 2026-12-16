@@ -162,6 +162,39 @@ describe('transformArticleBodyLinks — feed link parity in article bodies', () 
     expect(rendered).toBe('<div class="xembed-slot" data-x-id="20"></div>')
   })
 
+  describe('eGift links', () => {
+    const GIFT = 'https://egift.cash/terminal/#1.92.Aa0-_bCdEfGhIjKlMnOpQr.terminal.SGVsbG8.AwA'
+    const SLOT = `<div class="egift-slot" data-egift="${GIFT}"></div>`
+
+    it('becomes a placeholder holding the exact link, which the sanitizer keeps', () => {
+      const out = transformArticleBodyLinks(`<p>${GIFT}</p>`)
+      expect(out).toBe(SLOT)
+      expect(sanitizePostBodyHtml(out)).toBe(SLOT)
+      expect(transformArticleBodyLinks(`<p>For you: ${GIFT}</p>`)).toBe(`<p>For you: </p>${SLOT}`)
+    })
+
+    it('survives re-opening the article in the editor and publishing again', () => {
+      const editable = restoreArticleBodyForEditing(SLOT)
+      expect(editable).toBe(`<p>${GIFT}</p>`)
+      expect(transformArticleBodyLinks(editable)).toBe(SLOT)
+    })
+
+    it('stays a working link in a table cell, and as a second link in a paragraph', () => {
+      const cell = transformArticleBodyLinks(`<table><tbody><tr><td><p>${GIFT}</p></td></tr></tbody></table>`)
+      expect(cell).not.toContain('egift-slot')
+      expect(sanitizePostBodyHtml(cell)).toContain(`href="${GIFT}"`)
+      const two = transformArticleBodyLinks(`<p>${GIFT} ${GIFT}</p>`)
+      expect(two).toContain(`href="${GIFT}"`)
+      expect(two).toContain(SLOT)
+    })
+
+    it('makes a link with no gift in it clickable, with no card', () => {
+      const out = transformArticleBodyLinks('<p>Try egift.cash today</p>')
+      expect(out).toContain('href="https://egift.cash/"')
+      expect(out).not.toContain('egift-slot')
+    })
+  })
+
   it('returns blank/whitespace input unchanged', () => {
     expect(transformArticleBodyLinks('')).toBe('')
     expect(transformArticleBodyLinks('   ')).toBe('   ')

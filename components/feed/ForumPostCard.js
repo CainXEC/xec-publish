@@ -9,6 +9,7 @@ import { extractArticleSlug, stripArticleLink } from '@/lib/articleLinks'
 import { extractFeedPostTxid, stripFeedPostLink } from '@/lib/contentLinks'
 import { extractYouTubeId, stripYouTubeLink } from '@/lib/youtubeLinks'
 import { extractXPostId, stripXPostLink } from '@/lib/xLinks'
+import { extractEgiftHref, stripEgiftLink } from '@/lib/egiftLinks'
 
 function timeAgo(iso) {
   if (!iso) return ''
@@ -39,6 +40,7 @@ function previewTextFor(content) {
   text = extractFeedPostTxid(text) ? stripFeedPostLink(text) : text
   text = extractYouTubeId(text) ? stripYouTubeLink(text) : text
   text = extractXPostId(text) ? stripXPostLink(text) : text
+  text = stripEgiftLink(text)
   return text
 }
 
@@ -92,6 +94,7 @@ export default function ForumPostCard({ post }) {
   const hasVideo = extractYouTubeId(post.content ?? '') != null
   // Same for an embedded X post: a chip here, the full card on the post page.
   const hasXPost = extractXPostId(post.content ?? '') != null
+  const hasGift = extractEgiftHref(post.content) != null
 
   return (
     <article
@@ -119,6 +122,7 @@ export default function ForumPostCard({ post }) {
 
       {hasVideo ? <span className="forumcard-video">▶ Video</span> : null}
       {hasXPost ? <span className="forumcard-video">𝕏 Post</span> : null}
+      {hasGift ? <span className="forumcard-video">🎁 eGift</span> : null}
 
       <div className="forumcard-foot">
         <span className="forumcard-comments">

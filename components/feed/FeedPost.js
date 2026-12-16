@@ -30,6 +30,8 @@ import { youTubeIdForPost, stripYouTubeLink } from '@/lib/youtubeLinks'
 import YouTubeEmbed from '@/components/feed/YouTubeEmbed'
 import { xPostIdForPost, stripXPostLink } from '@/lib/xLinks'
 import XEmbed from '@/components/feed/XEmbed'
+import { egiftHrefForPost, labelEgiftLinks, stripEgiftLink } from '@/lib/egiftLinks'
+import EgiftEmbed from '@/components/feed/EgiftEmbed'
 import { FEED_ACTION } from '@/lib/feedProtocol'
 import { markSeen } from '@/lib/feedSeenStore'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
@@ -290,6 +292,8 @@ export default function FeedPost({ post, onReplied, onQuoted, viewerAccountId = 
   const ytId = youTubeIdForPost(post)
   // Same rule for an X post link: it embeds as a card (+1000 XEC, priceFeedPost).
   const xId = xPostIdForPost(post)
+  // A gift link shows as a card with its preview picture (no surcharge).
+  const giftHref = egiftHrefForPost(post)
   // On-site links render as an embed/card that IS the link, so strip the raw URL
   // from the displayed text (an article link → ArticleCard; a feed-post link →
   // QuotedEmbed). Keep `body` intact for the card's slug/txid detection.
@@ -298,6 +302,7 @@ export default function FeedPost({ post, onReplied, onQuoted, viewerAccountId = 
   displayBody = extractForumSlug(displayBody) ? stripForumLink(displayBody) : displayBody
   displayBody = ytId ? stripYouTubeLink(displayBody) : displayBody
   displayBody = xId ? stripXPostLink(displayBody) : displayBody
+  displayBody = giftHref ? stripEgiftLink(displayBody) : displayBody
   const clampedBody = clampBody(displayBody, FEED_CLAMP_CHARS)
   const isLong = clampedBody !== displayBody
   const shownBody = expanded ? displayBody : clampedBody
@@ -464,7 +469,7 @@ export default function FeedPost({ post, onReplied, onQuoted, viewerAccountId = 
     let t = extractArticleSlug(raw) ? stripArticleLink(raw) : raw
     t = extractFeedPostTxid(t) ? stripFeedPostLink(t) : t
     t = extractForumSlug(t) ? stripForumLink(t) : t
-    t = t.trim()
+    t = labelEgiftLinks(t).trim()
     return t.length > PARENT_CLAMP_CHARS ? `${t.slice(0, PARENT_CLAMP_CHARS).trimEnd()}…` : t
   })()
 
@@ -498,7 +503,7 @@ export default function FeedPost({ post, onReplied, onQuoted, viewerAccountId = 
     let t = extractArticleSlug(raw) ? stripArticleLink(raw) : raw
     t = extractFeedPostTxid(t) ? stripFeedPostLink(t) : t
     t = extractForumSlug(t) ? stripForumLink(t) : t
-    t = t.trim()
+    t = labelEgiftLinks(t).trim()
     return t.length > TOP_REPLY_CLAMP_CHARS ? `${t.slice(0, TOP_REPLY_CLAMP_CHARS).trimEnd()}…` : t
   })()
 
@@ -656,6 +661,7 @@ export default function FeedPost({ post, onReplied, onQuoted, viewerAccountId = 
 
           {!post.deleted && ytId ? <YouTubeEmbed id={ytId} /> : null}
           {!post.deleted && xId ? <XEmbed id={xId} /> : null}
+          <EgiftEmbed href={giftHref} />
         </>
       )}
 

@@ -4,11 +4,13 @@ import { useState } from "react";
 import FeedBody from "@/components/feed/FeedBody";
 import XEmbed from "@/components/feed/XEmbed";
 import YouTubeEmbed from "@/components/feed/YouTubeEmbed";
+import EgiftEmbed from "@/components/feed/EgiftEmbed";
 import ArticleProse from "@/components/ArticleProse";
 import { FEED_CSS } from "@/components/feed/feedTheme";
 import { ARTICLE_CSS } from "@/app/posts/[slug]/articleTheme";
 import { extractXPostId, stripXPostLink } from "@/lib/xLinks";
 import { extractYouTubeId, stripYouTubeLink } from "@/lib/youtubeLinks";
+import { extractEgiftHref, stripEgiftLink } from "@/lib/egiftLinks";
 import { priceFeedPost } from "@/lib/feedPricing";
 
 // One feed-style row: the text with embedded links stripped, then the embeds —
@@ -18,6 +20,7 @@ function Row({ content }: { content: string }) {
   const ytId = extractYouTubeId(content);
   let text = ytId ? stripYouTubeLink(content) : content;
   if (xId) text = stripXPostLink(text);
+  text = stripEgiftLink(text);
   const priced = priceFeedPost(content, { action: "post" });
   return (
     <article style={{ padding: "14px 0", borderBottom: "1px solid var(--line)" }}>
@@ -33,6 +36,7 @@ function Row({ content }: { content: string }) {
       ) : null}
       {ytId ? <YouTubeEmbed id={ytId} /> : null}
       {xId ? <XEmbed id={xId} /> : null}
+      <EgiftEmbed href={extractEgiftHref(content)} />
     </article>
   );
 }
@@ -57,7 +61,7 @@ export default function Bench({ samples, articleHtml }: { samples: string[]; art
             <input
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              placeholder="Paste a post with an X or YouTube link…"
+              placeholder="Paste a post with an X, YouTube or eGift link…"
               aria-label="Test post text"
               style={{ flex: 1, padding: 8, background: "var(--panel)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: 8 }}
             />
@@ -65,7 +69,7 @@ export default function Bench({ samples, articleHtml }: { samples: string[]; art
               Try
             </button>
           </form>
-          {[...tried, ...samples.map((s, i) => (i === 0 ? `Best photo ever, still. ${s}` : s))].map((c, i) => (
+          {[...tried, ...samples].map((c, i) => (
             <Row key={`${i}-${c}`} content={c} />
           ))}
         </div>

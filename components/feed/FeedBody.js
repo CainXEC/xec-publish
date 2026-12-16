@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { mentionLabel, tokenizeContent } from '@/lib/contentLinks'
+import { egiftLinkLabel } from '@/lib/egiftLinks'
 
 /**
  * Render a plain-text feed body with the inline links the feed allows:
@@ -48,7 +49,7 @@ export default function FeedBody({ text }) {
           rel="noopener noreferrer nofollow"
           onClick={(e) => e.stopPropagation()}
         >
-          {t.value}
+          {egiftLinkLabel(t.href) ?? t.value}
         </a>
       )
     }

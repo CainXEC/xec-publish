@@ -31,10 +31,11 @@ describe('splitArticleSections', () => {
     const yt =
       '<div class="ytembed"><iframe src="https://www.youtube-nocookie.com/embed/abcdefghijk"></iframe></div>'
     const x = '<div class="xembed-slot" data-x-id="123"></div>'
-    const html = `<p>before</p>${yt}<p>between</p>${x}<p>after</p>`
+    const gift = '<div class="egift-slot" data-egift="https://egift.cash/fir/#1.0.AAAA.fir"></div>'
+    const html = `<p>before</p>${yt}<p>between</p>${x}${gift}<p>after</p>`
     const sections = splitArticleSections(html)
     expect(joined(sections)).toBe(html)
-    expect(sections.filter((s) => !s.translate).map((s) => s.html)).toEqual([yt, x])
+    expect(sections.filter((s) => !s.translate).map((s) => s.html)).toEqual([yt, x, gift])
   })
 
   it('has nothing to do for an empty body', () => {
