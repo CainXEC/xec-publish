@@ -2,7 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import { priceFeedPost, FEED_MAX_CHARS } from '@/lib/feedPricing'
+import { priceFeedPost, COMMENT_MAX_CHARS } from '@/lib/feedPricing'
 import { tokenizeContent } from '@/lib/contentLinks'
 import { egiftLinkLabel } from '@/lib/egiftLinks'
 import TranslateButton from '@/components/TranslateButton'
@@ -157,7 +157,7 @@ function CommentComposer({ postId, parentId = null, autoFocus = false, onPosted,
 
   const priced = priceFeedPost(content)
   const chars = priced.chars
-  const over = chars > FEED_MAX_CHARS
+  const over = chars > COMMENT_MAX_CHARS
   const canSubmit = priced.ok && !submitting
   const isReply = Boolean(parentId)
   // Matches the feed composer's Pay control exactly (ComposeBox.js): a plain
@@ -434,7 +434,7 @@ function CommentComposer({ postId, parentId = null, autoFocus = false, onPosted,
         <div className="commentbar-left">
           <EmojiPicker onPick={insertEmoji} />
           <span className={`charcount${over ? ' over' : ''}`}>
-            {chars}/{FEED_MAX_CHARS}
+            {chars.toLocaleString('en-US')}/{COMMENT_MAX_CHARS.toLocaleString('en-US')}
           </span>
         </div>
         <div className="commentbar-btns">

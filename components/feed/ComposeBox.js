@@ -862,7 +862,7 @@ export default function ComposeBox({
             <span className="composehint">Add a title to post</span>
           ) : null}
           <span className={`count${overCap ? ' over' : ''}`}>
-            {chars}/{FEED_MAX_CHARS}
+            {chars.toLocaleString('en-US')}/{FEED_MAX_CHARS.toLocaleString('en-US')}
           </span>
         </div>
         <div className="barbtns">

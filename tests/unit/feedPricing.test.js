@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   FEED_MIN_XEC,
   FEED_MAX_CHARS,
+  COMMENT_MAX_CHARS,
   FEED_YOUTUBE_SURCHARGE_XEC,
   FEED_X_EMBED_SURCHARGE_XEC,
   countChars,
@@ -41,7 +42,7 @@ describe('priceFeedPost', () => {
 
   it('accepts a post exactly at the cap', () => {
     const atCap = 'x'.repeat(FEED_MAX_CHARS)
-    expect(priceFeedPost(atCap)).toEqual({
+    expect(priceFeedPost(atCap, { action: 'post' })).toEqual({
       ok: true,
       chars: FEED_MAX_CHARS,
       pollChars: 0,
@@ -53,10 +54,25 @@ describe('priceFeedPost', () => {
 
   it('rejects a post one character over the cap', () => {
     const over = 'x'.repeat(FEED_MAX_CHARS + 1)
-    const res = priceFeedPost(over)
+    const res = priceFeedPost(over, { action: 'post' })
     expect(res.ok).toBe(false)
     expect(res.chars).toBe(FEED_MAX_CHARS + 1)
     expect(res.error).toMatch(/exceeds/i)
+  })
+
+  it('gives every kind of feed post the same cap, in both client and server form', () => {
+    for (const action of ['post', 'reply', 'quote', 1, 2, 3]) {
+      expect(priceFeedPost('x'.repeat(10000), { action }).costXec).toBe(10000)
+      expect(priceFeedPost('x'.repeat(10001), { action }).ok).toBe(false)
+    }
+  })
+
+  it('keeps article comments (no action) at their own, shorter cap', () => {
+    expect(priceFeedPost('x'.repeat(COMMENT_MAX_CHARS)).ok).toBe(true)
+    expect(priceFeedPost('x'.repeat(COMMENT_MAX_CHARS + 1))).toMatchObject({
+      ok: false,
+      error: 'Post exceeds 2,000 characters',
+    })
   })
 })
 
