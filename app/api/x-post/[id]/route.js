@@ -1,7 +1,7 @@
 export const runtime = 'nodejs'
 import { NextResponse } from 'next/server'
 import { fetchTweet } from 'react-tweet/api'
-import { prepareXPostForEmbed } from '@/lib/xPostData'
+import { prepareXPostForEmbed, xPostFromOembed, xOembedUrl } from '@/lib/xPostData'
 import { getClientIp, rateLimit } from '@/lib/rateLimit'
 
 // GET /api/x-post/<id> — one X post's public data, shaped for an embed card
@@ -9,6 +9,10 @@ import { getClientIp, rateLimit } from '@/lib/rateLimit'
 // (the one X's own embeds use; no API key) so a reader's browser never talks to
 // X for the data, and filtered by prepareXPostForEmbed (markup neutralized,
 // sensitive media withheld) before it leaves the server.
+//
+// If X refuses the syndication request (since 2026-12-19 it answers servers
+// with 403 for every post), the post comes from X's official oEmbed endpoint
+// instead: text, author and date only, drawn as a text card (pow_lite).
 //
 // Response shape is what react-tweet's useTweet expects: { data } on 200; a
 // non-2xx makes the card fall back to a plain "view on X" link.
@@ -33,19 +37,36 @@ export async function GET(req, { params }) {
     return NextResponse.json({ error: 'Too many requests' }, { status: 429 })
   }
 
+  const gone = () =>
+    NextResponse.json({ error: 'Post unavailable' }, { status: 404, headers: { 'Cache-Control': GONE_CACHE } })
+  const ok = (data) => NextResponse.json({ data }, { headers: { 'Cache-Control': OK_CACHE } })
+
+  // 1. The rich post (text + images/video + quoted post), when X serves it.
+  let syndication = null
   try {
     // fetchTweet, not getTweet: same request, minus getTweet's console.error on
     // every deleted/protected post (routine here, not a bug to log).
-    const { data: tweet } = await fetchTweet(id, { next: { revalidate: 3600 } })
-    const data = prepareXPostForEmbed(tweet)
-    if (!data) {
-      // Deleted, protected, suspended, or never existed.
-      return NextResponse.json(
-        { error: 'Post unavailable' },
-        { status: 404, headers: { 'Cache-Control': GONE_CACHE } },
-      )
-    }
-    return NextResponse.json({ data }, { headers: { 'Cache-Control': OK_CACHE } })
+    syndication = await fetchTweet(id, { next: { revalidate: 3600 } })
+  } catch {
+    /* X refused or failed: try oEmbed below */
+  }
+  if (syndication) {
+    const data = prepareXPostForEmbed(syndication.data)
+    // Deleted, protected, suspended, or never existed.
+    return data ? ok(data) : gone()
+  }
+
+  // 2. X's official oEmbed: text, author and date only.
+  try {
+    const res = await fetch(xOembedUrl(id), {
+      next: { revalidate: 3600 },
+      signal: AbortSignal.timeout(8000),
+    })
+    if (res.status === 404) return gone()
+    if (!res.ok) throw new Error(`oEmbed ${res.status}`)
+    const data = xPostFromOembed(await res.json(), id)
+    if (!data) throw new Error('oEmbed: unusable answer')
+    return ok(data)
   } catch {
     return NextResponse.json(
       { error: 'Could not load post' },

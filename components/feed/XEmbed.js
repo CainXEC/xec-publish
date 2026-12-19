@@ -51,7 +51,67 @@ function XEmbedLoader({ id }) {
   const { data, error, isLoading } = useTweet(id, `/api/x-post/${id}`)
   if (isLoading) return <TweetSkeleton />
   if (error || !data) return <XFallback id={id} gone={error?.status === 404} />
+  if (data.pow_lite) return <XLiteCard id={id} data={data} />
   return <XPostCard data={data} />
+}
+
+const HANDLE_RE = /^[A-Za-z0-9_]{1,15}$/
+
+/**
+ * The text-only card, for when X only gives us its oEmbed answer (lib/xPostData
+ * xPostFromOembed): author, text, date — no avatar, images or video. Segments
+ * are plain text already decoded on the server, so they render as-is (no
+ * decode() here: that would decode a second time).
+ */
+function XLiteCard({ id, data }) {
+  const handle = HANDLE_RE.test(data.user?.screen_name ?? '') ? data.user.screen_name : null
+  const postUrl = handle ? `https://x.com/${handle}/status/${id}` : xPostUrl(id)
+  const segments = Array.isArray(data.segments) ? data.segments : []
+  return (
+    <TweetContainer>
+      <div className="xembed-lite-head">
+        <span aria-hidden className="xembed-mark">𝕏</span>
+        {handle ? (
+          <a className="xembed-lite-author" href={`https://x.com/${handle}`} target="_blank" rel="noopener noreferrer nofollow">
+            <span className="xembed-lite-name">{data.user.name || handle}</span>
+            <span className="xembed-lite-handle">@{handle}</span>
+          </a>
+        ) : null}
+      </div>
+      <p className="xembed-text" lang={data.lang} dir="auto">
+        {segments.map((seg, i) => {
+          const text = String(seg?.text ?? '')
+          if (!seg?.href) return <span key={i}>{text}</span>
+          // Same whitelist as everywhere: X links stay live, other sites inert.
+          const href = externalUrlHref(seg.href)
+          return href ? (
+            <XLink key={i} href={href}>
+              {text}
+            </XLink>
+          ) : (
+            <span key={i} className="xembed-url">
+              {text}
+            </span>
+          )
+        })}
+        {data.truncated ? (
+          <>
+            {' '}
+            <XLink href={postUrl}>Show more</XLink>
+          </>
+        ) : null}
+      </p>
+      {data.has_media ? (
+        <a className="xembed-hidden" href={postUrl} target="_blank" rel="noopener noreferrer nofollow">
+          Photo or video · view on X ↗
+        </a>
+      ) : null}
+      <a className="xembed-lite-foot" href={postUrl} target="_blank" rel="noopener noreferrer nofollow">
+        {data.date_text ? <span>{data.date_text}</span> : null}
+        <span>View on X ↗</span>
+      </a>
+    </TweetContainer>
+  )
 }
 
 function XPostCard({ data }) {
@@ -186,4 +246,11 @@ const X_EMBED_CSS = `
   font-size:13px;color:var(--dim,#5f8a7e);text-decoration:none;}
 .xembed.xembed a.xembed-fallback:hover{color:var(--text,#d6fff0);}
 .xembed .xembed-mark{font-weight:800;color:var(--text,#d6fff0);}
+.xembed .xembed-lite-head{display:flex;align-items:center;gap:8px;min-width:0;
+  font-size:var(--tweet-header-font-size);line-height:var(--tweet-header-line-height);}
+.xembed.xembed .react-tweet-theme a.xembed-lite-author{display:flex;align-items:baseline;gap:6px;min-width:0;}
+.xembed .xembed-lite-name{font-weight:700;color:var(--tweet-font-color);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.xembed .xembed-lite-handle{color:var(--tweet-font-color-secondary);white-space:nowrap;}
+.xembed.xembed .react-tweet-theme a.xembed-lite-foot{display:flex;justify-content:space-between;gap:12px;margin-top:10px;
+  font-size:var(--tweet-info-font-size);line-height:var(--tweet-info-line-height);color:var(--tweet-font-color-secondary);}
 `
