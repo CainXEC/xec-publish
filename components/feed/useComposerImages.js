@@ -60,6 +60,27 @@ export async function prepareUpload(file) {
   }
 }
 
+/**
+ * The picture files in a paste (or drop): a screenshot, an image copied from a
+ * web page or app, or picture files copied in Finder/Explorer. Empty when the
+ * clipboard holds no pictures, so ordinary text pastes are left alone.
+ */
+export function imageFilesFrom(dataTransfer) {
+  if (!dataTransfer) return []
+  const out = []
+  for (const item of Array.from(dataTransfer.items ?? [])) {
+    if (item?.kind !== 'file' || !String(item.type).startsWith('image/')) continue
+    const file = item.getAsFile?.()
+    if (file) out.push(file)
+  }
+  if (out.length === 0) {
+    for (const file of Array.from(dataTransfer.files ?? [])) {
+      if (file && String(file.type).startsWith('image/')) out.push(file)
+    }
+  }
+  return out
+}
+
 export function useComposerImages({ onError } = {}) {
   // [{ id, previewUrl, status: 'uploading' | 'ready', hash }]
   const [items, setItems] = useState([])

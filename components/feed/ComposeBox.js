@@ -9,7 +9,7 @@ import {
   FEED_IMAGE_SURCHARGE_XEC,
 } from '@/lib/feedPricing'
 import { withImageMarkers, FEED_IMAGE_MAX } from '@/lib/feedImages'
-import { useComposerImages } from '@/components/feed/useComposerImages'
+import { useComposerImages, imageFilesFrom } from '@/components/feed/useComposerImages'
 import { normalizePoll } from '@/lib/feedPoll'
 import QuotedEmbed from '@/components/feed/QuotedEmbed'
 import EmojiPicker from '@/components/EmojiPicker'
@@ -723,6 +723,17 @@ export default function ComposeBox({
           onKeyDown={mention.onKeyDown}
           onKeyUp={mention.recompute}
           onClick={mention.recompute}
+          onPaste={(e) => {
+            // A pasted picture (a screenshot, "Copy image", a copied photo
+            // file) attaches like one picked with the 🖼 button. Pastes with
+            // no picture in them go into the text as usual. Not in polls,
+            // which can't carry pictures.
+            if (pollActive) return
+            const files = imageFilesFrom(e.clipboardData)
+            if (files.length === 0) return
+            e.preventDefault()
+            images.addFiles(files)
+          }}
           // Tells the mobile bottom nav bar to get out of the way while typing
           // (see BottomNav.js) — the keyboard's visualViewport resize only
           // scrolls the TEXTAREA into view, not the Cancel/Pay row below it, so
@@ -875,7 +886,7 @@ export default function ComposeBox({
                 title={
                   images.full
                     ? `Up to ${FEED_IMAGE_MAX} pictures`
-                    : `Add pictures (up to ${FEED_IMAGE_MAX}, +${FEED_IMAGE_SURCHARGE_XEC.toLocaleString()} XEC each)`
+                    : `Add pictures, or paste them into the text (up to ${FEED_IMAGE_MAX}, +${FEED_IMAGE_SURCHARGE_XEC.toLocaleString()} XEC each)`
                 }
                 aria-label="Add pictures"
               >
