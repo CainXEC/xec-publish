@@ -9,6 +9,11 @@ import { getAuthedAccount } from '@/lib/authHelpers'
 import { sanitizePostBodyHtml } from '@/lib/sanitizePostBodyHtml'
 import { splitPostBodyAtPaywall } from '@/lib/splitPostBodyAtPaywall'
 import PreviewPublishControls from '@/components/dashboard/PreviewPublishControls'
+import {
+  articlePublishFeeXec,
+  describeArticleFee,
+  unpaidArticleImages,
+} from '@/lib/articleImages'
 
 function authorFromPost(post) {
   const a = post.authors
@@ -35,7 +40,7 @@ export default async function DraftPreviewPage({ params, searchParams }) {
   const { data: post, error } = await supabase
     .from('posts')
     .select(
-      'id, title, slug, teaser, body, price_xec, created_at, author_id, published, publish_paid, authors(username)',
+      'id, title, slug, teaser, body, paid_images, price_xec, created_at, author_id, published, publish_paid, authors(username)',
     )
     .eq('id', id)
     .eq('author_id', acct.authorId)
@@ -61,8 +66,13 @@ export default async function DraftPreviewPage({ params, searchParams }) {
   // Sanitize even though this is the author's own draft: every other article
   // render path goes through sanitizePostBodyHtml (bodies are stored raw), and a
   // dangerouslySetInnerHTML sink on raw DB HTML is a self-XSS footgun otherwise.
-  const publicHtml = sanitizePostBodyHtml(bodyPublic)
-  const lockedHtml = bodyLocked != null ? sanitizePostBodyHtml(bodyLocked) : ''
+  // Every picture shows here: this previews the article as it will be once
+  // published, and publishing pays for any picture not yet paid for.
+  const publicHtml = sanitizePostBodyHtml(bodyPublic, { images: 'all' })
+  const lockedHtml = bodyLocked != null ? sanitizePostBodyHtml(bodyLocked, { images: 'all' }) : ''
+  const publishPaid = post.publish_paid === true
+  const unpaidPictures = unpaidArticleImages(post.body, post.paid_images).length
+  const feeDue = articlePublishFeeXec({ publishPaid, unpaidCount: unpaidPictures }) > 0
   const priceLabel = Number(post.price_xec) > 0 ? Number(post.price_xec).toLocaleString() : null
 
   return (
@@ -84,15 +94,14 @@ export default async function DraftPreviewPage({ params, searchParams }) {
         </span>
         <PreviewPublishControls
           postId={post.id}
-          publishPaid={post.publish_paid === true}
+          publishPaid={!feeDue}
         />
       </div>
 
-      {post.publish_paid !== true ? (
+      {feeDue ? (
         <p className="feenote" role={paymentBlocked ? 'alert' : undefined}>
-          {paymentBlocked
-            ? 'Publishing was blocked: the 1,000 XEC publish fee has not been paid for this draft. '
-            : 'Publishing costs a one-time 1,000 XEC fee. '}
+          {paymentBlocked ? 'Publishing was blocked: this draft’s fee hasn’t been paid. ' : ''}
+          {describeArticleFee({ publishPaid, unpaidCount: unpaidPictures })}{' '}
           Pay it right here to go live — no need to return to the editor.
         </p>
       ) : null}

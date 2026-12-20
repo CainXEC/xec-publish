@@ -522,3 +522,34 @@ input[type="search"]::-webkit-search-decoration {
     transition: opacity 0.26s ease-out;
   }
 }
+
+/* A picture block in the article editor (lib/tiptap/ArticleImage). Click to
+   select it (outlined), Backspace removes it, drag moves it. */
+.rich-text-editor .tiptap .rte-pimg {
+  margin: 0.9em 0;
+  line-height: 0;
+  text-align: center;
+  cursor: grab;
+}
+.rich-text-editor .tiptap .rte-pimg img {
+  display: inline-block;
+  max-width: 100%;
+  max-height: 420px;
+  height: auto;
+  border-radius: 10px;
+}
+.rich-text-editor .tiptap .rte-pimg.ProseMirror-selectednode img {
+  outline: 3px solid #12703c;
+  outline-offset: 2px;
+}
+.dark .rich-text-editor .tiptap .rte-pimg.ProseMirror-selectednode img {
+  outline-color: #34d399;
+}
+.rich-text-editor .tiptap .rte-pimg-gone {
+  padding: 18px;
+  line-height: 1.4;
+  font-size: 12px;
+  color: #5e6155;
+  border: 1px dashed #e3dfd2;
+  border-radius: 10px;
+}

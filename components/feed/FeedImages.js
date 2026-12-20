@@ -76,8 +76,9 @@ export default function FeedImages({ hashes, compact = false, urlFor = feedImage
   )
 }
 
-/** Full-size viewer, rendered into <body> so no post styling or transform clips it. */
-function Lightbox({ hashes, start, onClose, urlFor }) {
+/** Full-size viewer, rendered into <body> so no post styling or transform clips it.
+ *  Also used by article bodies (components/ArticleProse). */
+export function Lightbox({ hashes, start, onClose, urlFor = feedImageUrl }) {
   const [i, setI] = useState(start)
   const n = hashes.length
   const go = useCallback((d) => setI((x) => (x + d + n) % n), [n])

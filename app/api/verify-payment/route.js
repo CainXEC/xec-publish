@@ -28,13 +28,13 @@ async function buildInlineBody(postId) {
   try {
     const { data: bodyRow } = await supabase
       .from('posts')
-      .select('body')
+      .select('body, paid_images')
       .eq('id', postId)
       .maybeSingle()
     if (bodyRow?.body) {
       const { bodyPublic, bodyLocked } = splitPostBodyAtPaywall(bodyRow.body, { postId })
       const fullBody = bodyLocked != null ? `${bodyPublic}${bodyLocked}` : bodyPublic
-      return sanitizePostBodyHtml(fullBody)
+      return sanitizePostBodyHtml(fullBody, { images: bodyRow.paid_images ?? [] })
     }
   } catch (bodyErr) {
     console.error('[verify-payment] inline body build failed (client will refetch)', bodyErr)

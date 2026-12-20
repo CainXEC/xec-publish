@@ -142,6 +142,8 @@ export async function POST(request) {
       }
       sourceText = typeof comment.content === 'string' ? comment.content : ''
       hash = comment.content_hash || contentHashHex(sourceText)
+      // Pictures show under the translation — their markers aren't words.
+      sourceText = stripImageMarkers(sourceText)
     } else {
       // Current posts live at /posts/{slug} (legacy=false); imported legacy
       // posts at root /{slug} (legacy=true). Try both so the article page's
@@ -210,14 +212,19 @@ export async function POST(request) {
       }
     } else {
       const { sanitizePostBodyHtml } = await import('@/lib/sanitizePostBodyHtml')
+      const { articleImageHashes } = await import('@/lib/articleImages')
       const [article, translatedTitle] = await Promise.all([
         translateArticleHtml(sourceHtml, targetName, title),
         title ? translatePlain(title, targetName) : Promise.resolve(''),
       ])
       complete = article.complete
-      // Re-sanitize the model output before it can reach the DOM.
+      // Re-sanitize the model output before it can reach the DOM. The pictures
+      // allowed are exactly the ones the reader's (already paid- and
+      // paywall-filtered) source HTML showed — the model never adds one.
       payload = {
-        translated: sanitizePostBodyHtml(article.html),
+        translated: sanitizePostBodyHtml(article.html, {
+          images: articleImageHashes(sourceHtml),
+        }),
         title: translatedTitle || title,
       }
     }

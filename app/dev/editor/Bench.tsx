@@ -12,7 +12,9 @@ const SAMPLE =
   "<tr><td><p>1–5 characters</p></td><td><p>Short</p></td><td><p>1,000,000 XEC</p></td></tr>" +
   "<tr><td><p>6–10 characters</p></td><td><p>Mid</p></td><td><p>100,000 XEC</p></td></tr>" +
   "<tr><td><p>11–15 characters</p></td><td><p>Base</p></td><td><p>10,000 XEC</p></td></tr>" +
-  "</tbody></table><p>Text after the table.</p>";
+  "</tbody></table><p>Text after the table, then a picture (an existing upload):</p>" +
+  '<div class="pimg-slot" data-image="374fbc14f10394d7e4400adda881b553a3c15cbe6da3f27fa0f6270a43813070"></div>' +
+  "<p>Text after the picture.</p>";
 
 export default function Bench() {
   const [html, setHtml] = useState(SAMPLE);
@@ -37,7 +39,7 @@ export default function Bench() {
           <h2 style={{ fontWeight: 700 }}>Reader</h2>
           <div
             className="prose"
-            dangerouslySetInnerHTML={{ __html: sanitizePostBodyHtml(html) }}
+            dangerouslySetInnerHTML={{ __html: sanitizePostBodyHtml(html, { images: "all" }) }}
           />
           <pre
             data-testid="html"

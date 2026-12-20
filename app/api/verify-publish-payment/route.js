@@ -9,10 +9,14 @@ import { rateLimit, getClientIp } from '@/lib/rateLimit'
 import { adminDb } from '@/lib/db'
 import { getAuthedAccount } from '@/lib/authHelpers'
 import { CHRONIK_URLS } from '@/lib/ecash/chronikEndpoints'
+import { articlePublishFeeXec, unpaidArticleImages, withPaidImages } from '@/lib/articleImages'
 
 const chronik = new ChronikClient(CHRONIK_URLS)
 
-const PUBLISH_FEE_SATS = 100_000 // 1,000 XEC one-time publish fee
+// What's owed is priced from the STORED body (lib/articleImages): the flat
+// 1,000 XEC fee on first publish, plus 1,000 XEC per picture not yet paid for.
+// The payment's OP_RETURN commits to that same body's hash, so the price can't
+// drift between the Pay button and this check.
 const LOG_PREFIX = '[verify-publish-payment]'
 
 function outputScriptToHex(outputScript) {
@@ -66,7 +70,7 @@ export async function POST(request) {
 
     const { data: post, error: postError } = await admin
       .from('posts')
-      .select('id, author_id, publish_paid, body')
+      .select('id, author_id, publish_paid, body, paid_images')
       .eq('id', postId)
       .maybeSingle()
 
@@ -81,9 +85,14 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
-    if (post.publish_paid === true) {
+    const publishPaid = post.publish_paid === true
+    const unpaidPictures = unpaidArticleImages(post.body, post.paid_images)
+    // Published (fee paid) and every picture paid for: nothing owed.
+    if (publishPaid && unpaidPictures.length === 0) {
       return NextResponse.json({ already_paid: true }, { status: 200 })
     }
+    const feeSats =
+      articlePublishFeeXec({ publishPaid, unpaidCount: unpaidPictures.length }) * 100
 
     const { data: existingPublish, error: publishLookupError } = await admin
       .from('publishes')
@@ -175,6 +184,13 @@ export async function POST(request) {
           { status: 400 },
         )
       }
+    } else if (publishPaid) {
+      // Paying for added pictures is always a new-style payment: it must commit
+      // to the body it pays for (the legacy bare-postId layout predates both).
+      return NextResponse.json(
+        { error: 'Payment OP_RETURN does not match this post' },
+        { status: 400 },
+      )
     } else {
       const decodedNorm =
         legacyDecoded != null
@@ -196,14 +212,14 @@ export async function POST(request) {
 
     const platformHex = outputScriptToHex(platformOutputScript)
     const platformPayouts = outputs.filter((o) => {
-      if (Number(o.sats) !== PUBLISH_FEE_SATS) return false
+      if (Number(o.sats) !== feeSats) return false
       return outputScriptToHex(o.outputScript) === platformHex
     })
 
     if (platformPayouts.length === 0) {
       return NextResponse.json(
         {
-          error: `Publish fee not found: need exactly ${PUBLISH_FEE_SATS} sats to platform address`,
+          error: `Publish fee not found: need exactly ${feeSats} sats to platform address`,
         },
         { status: 400 },
       )
@@ -221,7 +237,7 @@ export async function POST(request) {
         post_id: postId,
         author_id: authorId,
         txid,
-        amount_sats: PUBLISH_FEE_SATS,
+        amount_sats: feeSats,
       })
       .select('id')
       .single()
@@ -238,7 +254,11 @@ export async function POST(request) {
 
     const { error: updateError } = await admin
       .from('posts')
-      .update({ publish_paid: true })
+      .update({
+        publish_paid: true,
+        // The pictures this payment covered are paid for from now on.
+        paid_images: withPaidImages(post.paid_images, unpaidPictures),
+      })
       .eq('id', postId)
 
     if (updateError) {

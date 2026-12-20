@@ -11,8 +11,11 @@ import {
   getSharedAudioContext,
   primeAudioContextOnUserGesture,
 } from '@/lib/webAudioUnlock'
+import { describeArticleFee } from '@/lib/articleImages'
 
-const PUBLISH_FEE_XEC = 1000
+// What to pay comes from /api/publish/prepare (lib/articleImages): the flat
+// 1,000 XEC publish fee on first publish, plus 1,000 XEC per picture not yet paid
+// for — priced from the same stored body the server re-checks, never here.
 
 export default function PublishPaywallModal({
   isOpen,
@@ -25,6 +28,9 @@ export default function PublishPaywallModal({
   const [payError, setPayError] = useState(null)
   const [waiting, setWaiting] = useState(false)
   const [opReturnRaw, setOpReturnRaw] = useState('')
+  // { feeXec, publishPaid, unpaidPictures } from the prepare call, or null.
+  const [fee, setFee] = useState(null)
+  const feeXec = fee?.feeXec ?? 0
   const pollRef = useRef(null)
   const watchRef = useRef(null)
   const baselineTxidRef = useRef('')
@@ -77,6 +83,7 @@ export default function PublishPaywallModal({
   useEffect(() => {
     if (!postId) {
       setOpReturnRaw('')
+      setFee(null)
       preparedPostIdRef.current = ''
       return
     }
@@ -92,12 +99,19 @@ export default function PublishPaywallModal({
         )
         const data = await res.json().catch(() => ({}))
         if (!alive) return
-        if (res.ok && data.opReturnRaw) {
+        const priced = Number(data.feeXec)
+        if (res.ok && data.opReturnRaw && Number.isFinite(priced) && priced > 0) {
           preparedPostIdRef.current = postId
           setOpReturnRaw(data.opReturnRaw)
+          setFee({
+            feeXec: priced,
+            publishPaid: data.publishPaid === true,
+            unpaidPictures: Number(data.unpaidPictures) || 0,
+          })
           setPayError(null)
         } else {
           setOpReturnRaw('')
+          setFee(null)
           setPayError(
             data.error || 'Publishing is temporarily unavailable, please contact support.',
           )
@@ -112,17 +126,17 @@ export default function PublishPaywallModal({
   }, [isOpen, postId])
 
   const publishFeeBip21Url = useMemo(() => {
-    if (!platformAddressForLatestTx || !opReturnRaw) return ''
+    if (!platformAddressForLatestTx || !opReturnRaw || !(feeXec > 0)) return ''
     try {
       return buildPublishFeeBip21(
         platformAddressForLatestTx,
-        PUBLISH_FEE_XEC,
+        feeXec,
         opReturnRaw,
       )
     } catch {
       return ''
     }
-  }, [platformAddressForLatestTx, opReturnRaw])
+  }, [platformAddressForLatestTx, opReturnRaw, feeXec])
 
   const publishFeeCashtabUrl = useMemo(
     () =>
@@ -168,6 +182,7 @@ export default function PublishPaywallModal({
       // than paying against a stale one. The common first-publish path is untouched:
       // the envelope is only cleared once the dialog actually closes.
       setOpReturnRaw('')
+      setFee(null)
       preparedPostIdRef.current = ''
     }
   }, [isOpen, stopPublishFeePolling])
@@ -334,13 +349,13 @@ export default function PublishPaywallModal({
     // this — if so, the verify loop must WAIT for the Pocket's txid instead of
     // scanning the shared platform address. Same eligibility check payDirect
     // runs internally, so the two never disagree.
-    pocketExpectedRef.current = spendEligibility('publish', PUBLISH_FEE_XEC).eligible
+    pocketExpectedRef.current = spendEligibility('publish', feeXec).eligible
     // Pocket if it can cover the flat fee (signs locally; .then hands us the
     // txid), else Cashtab extension popup or web tab — exactly one. Rejecting
     // in the extension popup drops back out of the waiting state.
     void payDirect({
       kind: 'publish',
-      amountXec: PUBLISH_FEE_XEC,
+      amountXec: feeXec,
       bip21: publishFeeBip21Url,
       cashtabUrl: publishFeeCashtabUrl,
     }).then((res) => {
@@ -434,25 +449,33 @@ export default function PublishPaywallModal({
           id="publish-paywall-title"
           className="text-lg font-semibold text-[#1a1c17] dark:text-zinc-50"
         >
-          Pay to publish
+          {fee?.publishPaid ? 'Pay for your pictures' : 'Pay to publish'}
         </h2>
         {waiting ? (
           <div className="flex flex-col items-center gap-3 py-6 text-center">
             <div className="h-5 w-5 animate-spin rounded-full border-2 border-[#e3dfd2] border-t-[#3a3d33] dark:border-zinc-600 dark:border-t-zinc-200" />
             <p className="text-sm font-medium text-[#3a3d33] dark:text-zinc-300">Waiting for payment...</p>
             <p className="text-xs text-[#5e6155] dark:text-zinc-400">
-              Complete the payment in Cashtab to publish your post.
+              {fee?.publishPaid
+                ? 'Complete the payment in Cashtab to show your pictures.'
+                : 'Complete the payment in Cashtab to publish your post.'}
             </p>
           </div>
         ) : (
           <>
-            <p className="mt-3 text-sm leading-relaxed text-[#5e6155] dark:text-zinc-400">
-              Publishing costs {PUBLISH_FEE_XEC.toLocaleString()} XEC to help prevent
-              <span className="hidden sm:inline">
-                <br />
-              </span>{' '}
-              spam and keep the platform sustainable.
-            </p>
+            {fee && (fee.publishPaid || fee.unpaidPictures > 0) ? (
+              <p className="mt-3 max-w-[30rem] text-sm leading-relaxed text-[#5e6155] dark:text-zinc-400">
+                {describeArticleFee(fee)}
+              </p>
+            ) : (
+              <p className="mt-3 text-sm leading-relaxed text-[#5e6155] dark:text-zinc-400">
+                Publishing costs 1,000 XEC to help prevent
+                <span className="hidden sm:inline">
+                  <br />
+                </span>{' '}
+                spam and keep the platform sustainable.
+              </p>
+            )}
             {!platformAddressForLatestTx ? (
               <p className="mt-4 text-sm text-red-600 dark:text-red-400" role="alert">
                 Publishing is temporarily unavailable, please contact support.
@@ -473,7 +496,9 @@ export default function PublishPaywallModal({
               disabled={!publishFeeCashtabUrl}
               className="rounded-lg bg-[#12703c] px-4 py-2.5 text-sm font-semibold text-[#fdfcf8] shadow-sm transition hover:bg-[#0d5a2f] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-emerald-500 dark:text-emerald-950 dark:hover:bg-emerald-400"
             >
-              Pay {PUBLISH_FEE_XEC.toLocaleString()} XEC to publish
+              {feeXec > 0
+                ? `Pay ${feeXec.toLocaleString()} XEC${fee?.publishPaid ? '' : ' to publish'}`
+                : 'Pay to publish'}
             </button>
           ) : null}
           <button

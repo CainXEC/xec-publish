@@ -58,3 +58,15 @@ describe('mapWithLimit', () => {
     expect(peak).toBe(2)
   })
 })
+
+describe('splitArticleSections — pictures', () => {
+  it('gives a picture its own section that is never translated', () => {
+    const pic = `<div class="pimg-slot" data-image="${'a'.repeat(64)}"></div>`
+    const sections = splitArticleSections(`<p>one</p>${pic}<p>two</p>`)
+    expect(sections).toEqual([
+      { html: '<p>one</p>', translate: true },
+      { html: pic, translate: false },
+      { html: '<p>two</p>', translate: true },
+    ])
+  })
+})

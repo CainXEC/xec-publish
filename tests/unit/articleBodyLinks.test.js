@@ -200,3 +200,34 @@ describe('transformArticleBodyLinks — feed link parity in article bodies', () 
     expect(transformArticleBodyLinks('   ')).toBe('   ')
   })
 })
+
+describe('transformArticleBodyLinks — pictures', () => {
+  const A = 'a'.repeat(64)
+  const slot = (h) => `<div class="pimg-slot" data-image="${h}"></div>`
+
+  it('keeps a canonical placeholder exactly as it is (idempotent)', () => {
+    const html = `<p>one</p>${slot(A)}<p>two</p>`
+    expect(transformArticleBodyLinks(html)).toBe(html)
+    expect(transformArticleBodyLinks(transformArticleBodyLinks(html))).toBe(html)
+  })
+
+  it('rewrites a messy placeholder into the canonical one', () => {
+    const out = transformArticleBodyLinks(
+      `<div data-image=" ${A} " class="pimg-slot" style="x"><span>junk</span></div>`,
+    )
+    expect(out).toBe(slot(A))
+  })
+
+  it('removes a placeholder without a valid picture hash', () => {
+    expect(transformArticleBodyLinks('<p>a</p><div class="pimg-slot" data-image="nope"></div>')).toBe('<p>a</p>')
+    expect(transformArticleBodyLinks('<p>a</p><div class="pimg-slot"></div>')).toBe('<p>a</p>')
+  })
+
+  it('a picture attribute on anything but a div is dropped, its words kept', () => {
+    expect(transformArticleBodyLinks(`<p data-image="${A}" class="pimg-slot">words</p>`)).toBe('<p>words</p>')
+  })
+
+  it('drops any <img> an author pastes in', () => {
+    expect(transformArticleBodyLinks('<p>a<img src="https://evil.example/x.png">b</p>')).toBe('<p>ab</p>')
+  })
+})

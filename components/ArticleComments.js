@@ -2,7 +2,15 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import { priceFeedPost, COMMENT_MAX_CHARS } from '@/lib/feedPricing'
+import { priceFeedPost, COMMENT_MAX_CHARS, FEED_IMAGE_SURCHARGE_XEC } from '@/lib/feedPricing'
+import {
+  FEED_IMAGE_MAX,
+  extractImageHashes,
+  stripImageMarkers,
+  withImageMarkers,
+} from '@/lib/feedImages'
+import FeedImages from '@/components/feed/FeedImages'
+import { useComposerImages, imageFilesFrom } from '@/components/feed/useComposerImages'
 import { tokenizeContent } from '@/lib/contentLinks'
 import { egiftLinkLabel } from '@/lib/egiftLinks'
 import TranslateButton from '@/components/TranslateButton'
@@ -31,6 +39,11 @@ import PocketWaitHint from '@/components/pocket/PocketWaitHint'
 //  Payment mirrors the feed composer: type → /api/comments/prepare (BIP21 +
 //  Cashtab link) → pay in Cashtab → poll /api/comments/confirm until the
 //  on-chain payment is detected and the comment is recorded.
+//
+//  Pictures work exactly like the feed's (lib/feedImages): up to 4, picked with
+//  🖼 or pasted, each safety-checked on upload and carried as an [image:<hash>]
+//  marker in the comment text — so the comment's on-chain hash covers them —
+//  at 1,000 XEC each (lib/feedPricing).
 // =============================================================================
 
 // A handle (@x, ≤16 chars) shows in full; a raw eCash address is truncated so a
@@ -74,6 +87,24 @@ function CommentBody({ text }) {
     }
     return <Fragment key={i}>{t.value}</Fragment>
   })
+}
+
+// A comment's words (or their translation) with its pictures underneath. The
+// pictures ride as [image:<hash>] markers in the stored text (lib/feedImages);
+// a picture-only comment has no text line at all.
+function CommentContent({ content, translated }) {
+  const text = stripImageMarkers(translated ?? content ?? '')
+  const pictures = extractImageHashes(content)
+  return (
+    <>
+      {text.trim() ? (
+        <p className="commentbody">
+          <CommentBody text={text} />
+        </p>
+      ) : null}
+      {pictures.length > 0 ? <FeedImages hashes={pictures} compact /> : null}
+    </>
+  )
 }
 
 // A comment byline links to the commenter's profile, same as everywhere else:
@@ -154,16 +185,26 @@ function CommentComposer({ postId, parentId = null, autoFocus = false, onPosted,
   // "Posting…" screen and the optimistic dismiss (vs the Cashtab wait screen).
   const [payViaPocket, setPayViaPocket] = useState(false)
   const textareaRef = useRef(null)
+  const fileInputRef = useRef(null)
+  const images = useComposerImages({ onError: setNotice })
 
-  const priced = priceFeedPost(content)
+  // What's sent, hashed and paid for: the words, then one [image:<hash>] marker
+  // per ready picture. Without pictures it's the text exactly as typed (as
+  // before pictures existed).
+  const outgoing =
+    images.readyHashes.length > 0
+      ? withImageMarkers(content.replace(/\s+$/, ''), images.readyHashes)
+      : content
+  const priced = priceFeedPost(outgoing)
   const chars = priced.chars
   const over = chars > COMMENT_MAX_CHARS
-  const canSubmit = priced.ok && !submitting
+  // Not while a picture is still uploading — it isn't in `outgoing` yet.
+  const canSubmit = priced.ok && !submitting && !images.uploading
   const isReply = Boolean(parentId)
   // Matches the feed composer's Pay control exactly (ComposeBox.js): a plain
   // icon-only square that lights up, widens, and reveals the amount the
   // instant there's something to pay for — quiet until then.
-  const payActive = chars > 0
+  const payActive = chars > 0 || images.items.length > 0
 
   useEffect(() => {
     if (autoFocus) textareaRef.current?.focus()
@@ -201,12 +242,14 @@ function CommentComposer({ postId, parentId = null, autoFocus = false, onPosted,
     (comment) => {
       onPosted?.(comment)
       setContent('')
+      images.clear()
       resetToCompose()
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('sessionChanged'))
       }
     },
-    [onPosted, resetToCompose],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- images.clear is stable
+    [onPosted, resetToCompose, images.clear],
   )
 
   const startPayment = useCallback(async () => {
@@ -226,7 +269,7 @@ function CommentComposer({ postId, parentId = null, autoFocus = false, onPosted,
       const res = await fetch('/api/comments/prepare', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ postId, content, parentId }),
+        body: JSON.stringify({ postId, content: outgoing, parentId }),
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok || !data.ok) {
@@ -249,7 +292,7 @@ function CommentComposer({ postId, parentId = null, autoFocus = false, onPosted,
           const snap = getPocketSnapshot()
           confirmCommentInBackground({
             postId,
-            content,
+            content: outgoing,
             parentId,
             txid: r.txid,
             preparedAt: data.preparedAt,
@@ -261,7 +304,7 @@ function CommentComposer({ postId, parentId = null, autoFocus = false, onPosted,
             txid: r.txid,
             parent_id: parentId ?? null,
             parent_txid: null,
-            content,
+            content: outgoing,
             author_account_id: snap.accountId ?? null,
             author_identity: snap.identity ?? null,
             payer_address: snap.primaryAddress ?? null,
@@ -289,7 +332,7 @@ function CommentComposer({ postId, parentId = null, autoFocus = false, onPosted,
     } finally {
       setSubmitting(false)
     }
-  }, [content, parentId, postId, priced.ok, priced.costXec, resetToCompose, handlePosted, onPosted, onConfirmed])
+  }, [outgoing, parentId, postId, priced.ok, priced.costXec, resetToCompose, handlePosted, onPosted, onConfirmed])
 
   // Poll for the on-chain payment while paying via Cashtab. (The pocket path is
   // optimistic — it hands recording to confirmCommentInBackground instead.) The
@@ -308,7 +351,7 @@ function CommentComposer({ postId, parentId = null, autoFocus = false, onPosted,
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({
             postId,
-            content,
+            content: outgoing,
             parentId,
             since: intent.preparedAt,
             ...(knownTxid ? { txid: knownTxid } : {}),
@@ -325,7 +368,7 @@ function CommentComposer({ postId, parentId = null, autoFocus = false, onPosted,
       },
       { onWsAddress: intent.payAddress, wsThreadsTxid: true, maxLifetimeMs: 120_000 },
     )
-  }, [phase, intent, payViaPocket, content, parentId, postId, handlePosted])
+  }, [phase, intent, payViaPocket, outgoing, parentId, postId, handlePosted])
 
   const verifyManual = useCallback(async () => {
     const t = txidInput.trim()
@@ -338,7 +381,7 @@ function CommentComposer({ postId, parentId = null, autoFocus = false, onPosted,
       const res = await fetch('/api/comments/confirm', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ postId, content, parentId, txid: t }),
+        body: JSON.stringify({ postId, content: outgoing, parentId, txid: t }),
       })
       const data = await res.json().catch(() => ({}))
       if (data.status === 'posted' && data.comment) {
@@ -351,7 +394,7 @@ function CommentComposer({ postId, parentId = null, autoFocus = false, onPosted,
     } catch {
       setNotice('Network hiccup — try again.')
     }
-  }, [txidInput, content, parentId, postId, handlePosted])
+  }, [txidInput, outgoing, parentId, postId, handlePosted])
 
   const noun = isReply ? 'reply' : 'comment'
 
@@ -429,10 +472,65 @@ function CommentComposer({ postId, parentId = null, autoFocus = false, onPosted,
         // sitting on top of this composer's own Pay button.
         onFocus={() => window.dispatchEvent(new Event('pow:composer-focus'))}
         onBlur={() => window.dispatchEvent(new Event('pow:composer-blur'))}
+        onPaste={(e) => {
+          // A pasted picture attaches like one picked with 🖼; text pastes go
+          // into the box as usual.
+          const files = imageFilesFrom(e.clipboardData)
+          if (files.length === 0) return
+          e.preventDefault()
+          setNotice('')
+          images.addFiles(files)
+        }}
       />
+      {images.items.length > 0 ? (
+        <div className="composeimgs">
+          {images.items.map((it) => (
+            <div key={it.id} className={`composeimg${it.status === 'uploading' ? ' busy' : ''}`}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={it.previewUrl} alt="" />
+              {it.status === 'uploading' ? <span className="composeimg-state">checking…</span> : null}
+              <button
+                type="button"
+                className="composeimg-x"
+                onClick={() => images.remove(it.id)}
+                aria-label="Remove picture"
+              >
+                ×
+              </button>
+            </div>
+          ))}
+        </div>
+      ) : null}
       <div className="commentbar">
         <div className="commentbar-left">
           <EmojiPicker onPick={insertEmoji} />
+          <button
+            type="button"
+            className="polltoggle"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={images.full}
+            title={
+              images.full
+                ? `Up to ${FEED_IMAGE_MAX} pictures`
+                : `Add pictures, or paste them into the text (up to ${FEED_IMAGE_MAX}, +${FEED_IMAGE_SURCHARGE_XEC.toLocaleString('en-US')} XEC each)`
+            }
+            aria-label="Add pictures"
+          >
+            🖼
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/gif"
+            multiple
+            hidden
+            onChange={(e) => {
+              setNotice('')
+              images.addFiles(e.target.files)
+              // Let the same file be picked again after removing it.
+              e.target.value = ''
+            }}
+          />
           <span className={`charcount${over ? ' over' : ''}`}>
             {chars.toLocaleString('en-US')}/{COMMENT_MAX_CHARS.toLocaleString('en-US')}
           </span>
@@ -735,9 +833,10 @@ export default function ArticleComments({ postId, canComment, me, isAuthorSessio
                 {comment.deleted ? (
                   <p className="commentbody commenttomb">[comment deleted]</p>
                 ) : (
-                  <p className="commentbody">
-                    <CommentBody text={translations[comment.id] ?? comment.content} />
-                  </p>
+                  <CommentContent
+                    content={comment.content}
+                    translated={translations[comment.id]}
+                  />
                 )}
 
                 {!comment.deleted ? (

@@ -175,3 +175,73 @@ describe('sanitizePostBodyHtml', () => {
     })
   })
 })
+
+describe('sanitizePostBodyHtml — article pictures', () => {
+  const A = 'a'.repeat(64)
+  const B = 'b'.repeat(64)
+  const slot = (h) => `<div class="pimg-slot" data-image="${h}"></div>`
+  const imgOf = (out) => [...out.matchAll(/<img src="([^"]+)"/g)].map((m) => m[1])
+
+  it('shows no picture unless the caller vouches for it (fail closed)', () => {
+    const out = sanitizePostBodyHtml(`<p>hi</p>${slot(A)}`)
+    expect(out).toBe('<p>hi</p>')
+  })
+
+  it("'all' turns every placeholder into an image of OUR bucket's file", () => {
+    const out = sanitizePostBodyHtml(`<p>hi</p>${slot(A)}`, { images: 'all' })
+    expect(out).toContain(`<div class="pimg-slot" data-image="${A}"><img src="`)
+    expect(imgOf(out)).toHaveLength(1)
+    expect(imgOf(out)[0]).toMatch(new RegExp(`/storage/v1/object/public/feed-images/${A}\\.webp$`))
+    expect(out).toContain('loading="lazy"')
+  })
+
+  it('a paid list shows only paid pictures, one copy per entry, in reading order', () => {
+    const html = `${slot(A)}<p>x</p>${slot(B)}${slot(A)}`
+    expect(imgOf(sanitizePostBodyHtml(html, { images: [] }))).toHaveLength(0)
+    const one = sanitizePostBodyHtml(html, { images: [A] })
+    expect(imgOf(one)).toHaveLength(1)
+    expect(one.indexOf(A)).toBeLessThan(one.indexOf('<p>x</p>'))
+    expect(one).not.toContain(B)
+    expect(imgOf(sanitizePostBodyHtml(html, { images: [A, A, B] }))).toHaveLength(3)
+  })
+
+  it('never lets an author-written <img> through, even one pointing at our bucket', () => {
+    const ours = `https://x.supabase.co/storage/v1/object/public/feed-images/${A}.webp`
+    const out = sanitizePostBodyHtml(`<p>hi</p><img src="${ours}"><p><img src="${ours}"></p>`, {
+      images: 'all',
+    })
+    expect(out).not.toContain('<img')
+  })
+
+  it('drops a placeholder with a bad hash, and data-image anywhere else', () => {
+    expect(sanitizePostBodyHtml('<div class="pimg-slot" data-image="zz"></div>', { images: 'all' })).toBe('')
+    const out = sanitizePostBodyHtml(`<p data-image="${A}">words</p>`, { images: 'all' })
+    expect(out).toBe('<p>words</p>')
+  })
+
+  it('accepts attributes in any order and drops anything inside the placeholder', () => {
+    const out = sanitizePostBodyHtml(
+      `<div data-image="${A}" style="text-align:center" class="pimg-slot"><img src="https://evil.example/x.png"><b>junk</b></div>`,
+      { images: [A] },
+    )
+    expect(imgOf(out)).toHaveLength(1)
+    expect(out).not.toContain('evil.example')
+    expect(out).not.toContain('junk')
+    expect(out).not.toContain('style')
+  })
+
+  it('text that merely spells out a placeholder never becomes an image', () => {
+    const fake = `<div class="pimg-slot" data-image="${A}"></div>`
+    const out = sanitizePostBodyHtml(`<p title='${fake}'>a</p><p>${fake.replace(/</g, '&lt;')}</p>`, {
+      images: 'all',
+    })
+    expect(out).not.toContain('<img')
+  })
+
+  it('re-sanitizing rendered output with the same pictures is stable (translation)', () => {
+    const first = sanitizePostBodyHtml(`<p>hi</p>${slot(A)}${slot(B)}`, { images: [A] })
+    const again = sanitizePostBodyHtml(first, { images: [A] })
+    expect(again).toBe(first)
+    expect(sanitizePostBodyHtml(first)).toBe('<p>hi</p>')
+  })
+})

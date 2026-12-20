@@ -46,10 +46,14 @@ const ARTICLE =
   `<p>${SAMPLES[2]}</p>` +
   "<p>A YouTube link on its own line still embeds a player:</p>" +
   "<p>https://youtu.be/dQw4w9WgXcQ</p>" +
+  "<p>A picture placed in the article (an existing upload; tap it to enlarge):</p>" +
+  '<div class="pimg-slot" data-image="374fbc14f10394d7e4400adda881b553a3c15cbe6da3f27fa0f6270a43813070"></div>' +
+  "<p>And one whose file was removed:</p>" +
+  `<div class="pimg-slot" data-image="${"e".repeat(64)}"></div>` +
   `<p>And a gift for whoever read this far: ${gift("terminal")}</p><p>The end.</p>`;
 
 export default function DevEmbedsPage() {
   if (process.env.NODE_ENV === "production") notFound();
-  const articleHtml = sanitizePostBodyHtml(transformArticleBodyLinks(ARTICLE));
+  const articleHtml = sanitizePostBodyHtml(transformArticleBodyLinks(ARTICLE), { images: "all" });
   return <Bench samples={[...PICTURES, ...GIFTS, `Best photo ever, still. ${SAMPLES[0]}`, ...SAMPLES.slice(1)]} articleHtml={articleHtml} />;
 }

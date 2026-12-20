@@ -446,22 +446,22 @@ html:not(.dark) .pow-feed .pocket-tryit{color:#fdfcf8;box-shadow:0 0 0 1px var(-
 }
 
 /* ---- poll composer (ComposeBox: 📊 toggle + option inputs + eligibility) ---- */
-.pow-feed .polltoggle{display:inline-flex;align-items:center;justify-content:center;background:transparent;
+:is(.pow-feed,.pow-article) .polltoggle{display:inline-flex;align-items:center;justify-content:center;background:transparent;
   border:1px solid transparent;border-radius:8px;font-size:15px;line-height:1;padding:3px 5px;cursor:pointer;
   opacity:.85;transition:opacity .15s,border-color .15s,background .15s;}
-.pow-feed .polltoggle:hover{opacity:1;border-color:var(--line);background:var(--panel2);}
+:is(.pow-feed,.pow-article) .polltoggle:hover{opacity:1;border-color:var(--line);background:var(--panel2);}
 .pow-feed .polltoggle.on{opacity:1;border-color:var(--neon);background:var(--accent-tint,rgba(0,255,156,.12));}
-.pow-feed .polltoggle:disabled{opacity:.35;cursor:default;border-color:transparent;background:transparent;}
+:is(.pow-feed,.pow-article) .polltoggle:disabled{opacity:.35;cursor:default;border-color:transparent;background:transparent;}
 
 /* ---- pictures attached in the composer (ComposeBox + useComposerImages) ---- */
-.pow-feed .composeimgs{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;}
-.pow-feed .composeimg{position:relative;width:76px;height:76px;border-radius:10px;overflow:hidden;
+:is(.pow-feed,.pow-article) .composeimgs{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;}
+:is(.pow-feed,.pow-article) .composeimg{position:relative;width:76px;height:76px;border-radius:10px;overflow:hidden;
   border:1px solid var(--line);background:var(--panel2);flex:none;}
-.pow-feed .composeimg img{width:100%;height:100%;object-fit:cover;display:block;}
-.pow-feed .composeimg.busy img{opacity:.45;}
-.pow-feed .composeimg-state{position:absolute;left:0;right:0;bottom:4px;text-align:center;font-size:10px;
+:is(.pow-feed,.pow-article) .composeimg img{width:100%;height:100%;object-fit:cover;display:block;}
+:is(.pow-feed,.pow-article) .composeimg.busy img{opacity:.45;}
+:is(.pow-feed,.pow-article) .composeimg-state{position:absolute;left:0;right:0;bottom:4px;text-align:center;font-size:10px;
   letter-spacing:.04em;color:var(--text);text-shadow:0 0 4px rgba(0,0,0,.8);pointer-events:none;}
-.pow-feed .composeimg-x{position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:11px;
+:is(.pow-feed,.pow-article) .composeimg-x{position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:11px;
   border:none;background:rgba(0,0,0,.65);color:#fff;font-size:15px;line-height:22px;padding:0;cursor:pointer;}
 .pow-feed .pollcompose{display:flex;flex-direction:column;gap:8px;margin-top:10px;}
 .pow-feed .pollcompose-row{display:flex;align-items:center;gap:8px;}
@@ -1410,20 +1410,20 @@ html:not(.dark) .pow-feed .forumsort-create:hover{box-shadow:0 0 0 1px var(--neo
 
 /* Pictures on a post (components/feed/FeedImages). One picture keeps its own
    shape (capped height); 2–4 share a 16:9 grid with hairline gaps, like X. */
-.pow-feed .fimg{margin:12px 0 0;border-radius:12px;overflow:hidden;border:1px solid var(--line);
+:is(.pow-feed,.pow-article) .fimg{margin:12px 0 0;border-radius:12px;overflow:hidden;border:1px solid var(--line);
   background:var(--panel2);display:grid;gap:2px;}
-.pow-feed .fimg-1{display:block;width:fit-content;max-width:100%;}
-.pow-feed .fimg-2,.pow-feed .fimg-3,.pow-feed .fimg-4{aspect-ratio:16/9;grid-template-columns:1fr 1fr;}
-.pow-feed .fimg-3{grid-template-rows:1fr 1fr;}
-.pow-feed .fimg-3 .fimg-cell:first-child{grid-row:1 / span 2;}
-.pow-feed .fimg-4{grid-template-rows:1fr 1fr;}
-.pow-feed .fimg-2{grid-template-rows:1fr;}
-.pow-feed .fimg-cell{display:block;padding:0;margin:0;border:0;background:transparent;cursor:zoom-in;
+:is(.pow-feed,.pow-article) .fimg-1{display:block;width:fit-content;max-width:100%;}
+:is(.pow-feed,.pow-article) .fimg-2,:is(.pow-feed,.pow-article) .fimg-3,:is(.pow-feed,.pow-article) .fimg-4{aspect-ratio:16/9;grid-template-columns:1fr 1fr;}
+:is(.pow-feed,.pow-article) .fimg-3{grid-template-rows:1fr 1fr;}
+:is(.pow-feed,.pow-article) .fimg-3 .fimg-cell:first-child{grid-row:1 / span 2;}
+:is(.pow-feed,.pow-article) .fimg-4{grid-template-rows:1fr 1fr;}
+:is(.pow-feed,.pow-article) .fimg-2{grid-template-rows:1fr;}
+:is(.pow-feed,.pow-article) .fimg-cell{display:block;padding:0;margin:0;border:0;background:transparent;cursor:zoom-in;
   min-width:0;min-height:0;overflow:hidden;}
-.pow-feed .fimg-cell img{display:block;width:100%;height:100%;object-fit:cover;}
-.pow-feed .fimg-1 .fimg-cell img{width:auto;height:auto;max-width:100%;max-height:520px;object-fit:contain;}
-.pow-feed .fimg-compact.fimg-1 .fimg-cell img{max-height:260px;}
-.pow-feed .fimg-gone{display:flex;align-items:center;justify-content:center;min-height:90px;padding:12px;
+:is(.pow-feed,.pow-article) .fimg-cell img{display:block;width:100%;height:100%;object-fit:cover;}
+:is(.pow-feed,.pow-article) .fimg-1 .fimg-cell img{width:auto;height:auto;max-width:100%;max-height:520px;object-fit:contain;}
+:is(.pow-feed,.pow-article) .fimg-compact.fimg-1 .fimg-cell img{max-height:260px;}
+:is(.pow-feed,.pow-article) .fimg-gone{display:flex;align-items:center;justify-content:center;min-height:90px;padding:12px;
   color:var(--dim);font-size:12px;cursor:default;}
 .pow-feed .forumcard-foot{display:flex;align-items:center;flex-wrap:wrap;gap:16px;margin-top:11px;
   font-size:12.5px;color:var(--dim);}

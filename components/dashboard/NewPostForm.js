@@ -265,8 +265,13 @@ export default function NewPostForm({
         return
       }
 
-      // Publishing: make sure a draft row exists first.
-      if (!autosaveIdRef.current) {
+      // Publishing: save exactly what's on screen as the draft first (creating
+      // the row if there isn't one yet). The publish payment's on-chain hash and
+      // its price — 1,000 XEC per picture not yet paid for — are computed from
+      // the STORED body, so it must be this version, not the last autosave
+      // (which can be up to 3s behind: a picture added just before clicking
+      // would otherwise go unpaid, and stay hidden from readers).
+      {
         const draftRes = await persistDraft({ nextPublished: false })
         if (draftRes?.unauthorized) return
         if (!draftRes?.ok) {

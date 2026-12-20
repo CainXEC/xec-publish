@@ -73,3 +73,11 @@ describe('splitPostBodyAtPaywall', () => {
     expect(result.bodyLocked).toBe('<p>Rest</p>')
   })
 })
+
+describe('hasLockedBodyContent — pictures', () => {
+  it('a locked side holding only a picture still has something to unlock', async () => {
+    const { hasLockedBodyContent } = await import('@/lib/splitPostBodyAtPaywall')
+    expect(hasLockedBodyContent(`<div class="pimg-slot" data-image="${'a'.repeat(64)}"></div>`)).toBe(true)
+    expect(hasLockedBodyContent('<p> </p>')).toBe(false)
+  })
+})

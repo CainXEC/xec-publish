@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { EditorContent, useEditor } from '@tiptap/react'
 import Heading from '@tiptap/extension-heading'
 import StarterKit from '@tiptap/starter-kit'
@@ -10,7 +10,10 @@ import { POST_BODY_PLAIN_MAX } from '@/lib/postFieldLimits'
 import { charCounterClassName } from '@/lib/charCounterClassName'
 import { PaywallBreak } from '@/lib/tiptap/PaywallBreak'
 import { ArticleTableExtensions } from '@/lib/tiptap/ArticleTable'
+import { ArticleImage } from '@/lib/tiptap/ArticleImage'
 import { powInternalHref } from '@/lib/contentLinks'
+import { ARTICLE_IMAGE_MAX, ARTICLE_IMAGE_FEE_XEC } from '@/lib/articleImages'
+import { uploadPicture, imageFilesFrom } from '@/components/feed/useComposerImages'
 import EmojiPicker from '@/components/EmojiPicker'
 
 const BODY_WARN_WITHIN = 10_000
@@ -60,6 +63,25 @@ function readPlainCharCount(editor) {
   }
 }
 
+function countPictures(editor) {
+  let n = 0
+  editor.state.doc.descendants((node) => {
+    if (node.type.name === 'articleImage') n += 1
+  })
+  return n
+}
+
+// Picture files to attach from a paste — but only a paste that is JUST
+// pictures. Copying from Word, Pages or a spreadsheet puts a snapshot picture
+// of the selection on the clipboard next to the text; the text is what the
+// writer meant, so a paste with words in it is left to the editor.
+function pastedPictureFiles(clipboardData) {
+  if (!clipboardData) return []
+  const text = clipboardData.getData?.('text/plain') ?? ''
+  if (text.trim()) return []
+  return imageFilesFrom(clipboardData)
+}
+
 function docHasPaywallBreak(node) {
   if (!node || typeof node !== 'object') return false
   if (node.type === 'paywallBreak') return true
@@ -91,6 +113,15 @@ export default function RichTextEditor({
 }) {
   const [initialHtml] = useState(() => content ?? '')
   const [charCount, setCharCount] = useState(0)
+  // Pictures being uploaded + safety-checked right now, and the last problem.
+  const [picBusy, setPicBusy] = useState(0)
+  const [picNotice, setPicNotice] = useState('')
+  const picBusyRef = useRef(0)
+  const fileInputRef = useRef(null)
+  const editorRef = useRef(null)
+  // editorProps (paste/drop) are built before the editor exists — they reach
+  // the latest addPictures through this ref.
+  const addPicturesRef = useRef(() => {})
 
   const extensions = useMemo(
     () => [
@@ -118,6 +149,7 @@ export default function RichTextEditor({
         mode: 'textSize',
       }),
       PaywallBreak,
+      ArticleImage,
       ...ArticleTableExtensions,
     ],
     [maxPlainTextChars],
@@ -132,6 +164,26 @@ export default function RichTextEditor({
         'aria-multiline': 'true',
         ...(ariaLabelledBy ? { 'aria-labelledby': ariaLabelledBy } : {}),
         ...(id ? { id } : {}),
+      },
+      // A pasted picture (screenshot, "Copy image") is uploaded and placed at
+      // the cursor, like one picked with the Picture button.
+      handlePaste: (_view, event) => {
+        const files = pastedPictureFiles(event.clipboardData)
+        if (files.length === 0) return false
+        event.preventDefault()
+        addPicturesRef.current(files)
+        return true
+      },
+      // Picture files dropped onto the page land where they were dropped.
+      handleDrop: (view, event, _slice, moved) => {
+        if (moved) return false
+        const files = imageFilesFrom(event.dataTransfer)
+        if (files.length === 0) return false
+        event.preventDefault()
+        const at = view.posAtCoords({ left: event.clientX, top: event.clientY })
+        if (at) editorRef.current?.commands.setTextSelection(at.pos)
+        addPicturesRef.current(files)
+        return true
       },
     }),
     [ariaLabelledBy, id],
@@ -150,15 +202,59 @@ export default function RichTextEditor({
   })
 
   useEffect(() => {
+    editorRef.current = editor
     if (!editor) return
     setCharCount(readPlainCharCount(editor))
   }, [editor])
+
+  // Upload each picture (shrunk, cleaned and safety-checked by
+  // /api/feed/images), then place it at the cursor — in the order picked, even
+  // though they upload side by side. A refused or failed picture is skipped
+  // with its reason shown.
+  const addPictures = useCallback(async (fileList) => {
+    const ed = editorRef.current
+    if (!ed) return
+    const files = Array.from(fileList ?? []).filter(
+      (f) => f && f.size > 0 && String(f.type).startsWith('image/'),
+    )
+    if (files.length === 0) return
+    setPicNotice('')
+    const room = ARTICLE_IMAGE_MAX - countPictures(ed) - picBusyRef.current
+    if (room <= 0 || files.length > room) {
+      setPicNotice(`Up to ${ARTICLE_IMAGE_MAX} pictures per article.`)
+    }
+    const picked = files.slice(0, Math.max(0, room))
+    if (picked.length === 0) return
+    picBusyRef.current += picked.length
+    setPicBusy(picBusyRef.current)
+    const uploads = picked.map((file) => uploadPicture(file))
+    for (const upload of uploads) {
+      try {
+        const hash = await upload
+        const live = editorRef.current
+        if (live && !live.isDestroyed) {
+          live.chain().focus().insertContent({ type: 'articleImage', attrs: { hash } }).run()
+        }
+      } catch (err) {
+        setPicNotice(err instanceof Error ? err.message : 'Could not add that picture.')
+      } finally {
+        picBusyRef.current -= 1
+        setPicBusy(picBusyRef.current)
+      }
+    }
+  }, [])
+
+  useEffect(() => {
+    addPicturesRef.current = addPictures
+  }, [addPictures])
 
   const maxLabel = maxPlainTextChars.toLocaleString('en-US')
   const countLabel = charCount.toLocaleString('en-US')
   const counterClass = charCounterClassName(charCount, maxPlainTextChars, BODY_WARN_WITHIN)
   const hasPaywallBreak = editor ? docHasPaywallBreak(editor.getJSON()) : false
   const inTable = editor ? editor.isActive('table') : false
+  const pictureCount = editor ? countPictures(editor) : 0
+  const picturesFull = pictureCount + picBusy >= ARTICLE_IMAGE_MAX
 
   if (!editor) {
     return (
@@ -261,6 +357,32 @@ export default function RichTextEditor({
           >
             ▦ Table
           </ToolbarButton>
+          <ToolbarSeparator />
+          <ToolbarButton
+            title={
+              picturesFull
+                ? `Up to ${ARTICLE_IMAGE_MAX} pictures per article`
+                : inTable
+                  ? 'Move the cursor out of the table to add a picture'
+                  : `Add pictures (or paste / drop them in). ${ARTICLE_IMAGE_FEE_XEC.toLocaleString('en-US')} XEC each, paid when you publish`
+            }
+            disabled={picturesFull || inTable}
+            onAction={() => fileInputRef.current?.click()}
+          >
+            {picBusy > 0 ? 'Checking…' : '🖼 Picture'}
+          </ToolbarButton>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/gif"
+            multiple
+            hidden
+            onChange={(e) => {
+              void addPictures(e.target.files)
+              // Let the same file be picked again later.
+              e.target.value = ''
+            }}
+          />
           <ToolbarSeparator />
           <ToolbarButton
             title={
@@ -367,9 +489,18 @@ export default function RichTextEditor({
           <EditorContent editor={editor} />
         </div>
       </div>
-      <p className={`mt-1 text-right text-xs tabular-nums ${counterClass}`}>
-        {countLabel}/{maxLabel}
-      </p>
+      <div className="mt-1 flex items-start justify-between gap-3 text-xs">
+        <p className="rte-picnote text-[#5e6155] dark:text-zinc-400" role={picNotice ? 'alert' : undefined}>
+          {picNotice ? (
+            <span className="text-red-700 dark:text-red-400">{picNotice}</span>
+          ) : pictureCount > 0 ? (
+            `${pictureCount} ${pictureCount === 1 ? 'picture' : 'pictures'} · ${ARTICLE_IMAGE_FEE_XEC.toLocaleString('en-US')} XEC each, paid once when you publish`
+          ) : null}
+        </p>
+        <p className={`shrink-0 text-right tabular-nums ${counterClass}`}>
+          {countLabel}/{maxLabel}
+        </p>
+      </div>
     </div>
   )
 }

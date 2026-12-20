@@ -81,6 +81,36 @@ export function imageFilesFrom(dataTransfer) {
   return out
 }
 
+/**
+ * Upload ONE picked picture: shrink it if needed, send it to /api/feed/images
+ * (which cleans it, runs the safety check and stores it) and resolve to its
+ * hash. Throws an Error whose message is ready to show the writer. Shared by
+ * the feed/comment composers (useComposerImages) and the article editor.
+ */
+export async function uploadPicture(file) {
+  let body
+  try {
+    body = await prepareUpload(file)
+  } catch {
+    throw new Error('Use a JPG, PNG, WebP or GIF picture.')
+  }
+  let res
+  try {
+    res = await fetch('/api/feed/images', {
+      method: 'POST',
+      headers: { 'content-type': body.type || 'application/octet-stream' },
+      body,
+    })
+  } catch {
+    throw new Error('Network hiccup — try that picture again.')
+  }
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok || !data?.ok || !data.hash) {
+    throw new Error(data?.error || 'Could not add that picture. Try again.')
+  }
+  return data.hash
+}
+
 export function useComposerImages({ onError } = {}) {
   // [{ id, previewUrl, status: 'uploading' | 'ready', hash }]
   const [items, setItems] = useState([])
@@ -108,23 +138,9 @@ export function useComposerImages({ onError } = {}) {
   const upload = useCallback(
     async (id, file) => {
       try {
-        let body
-        try {
-          body = await prepareUpload(file)
-        } catch {
-          throw new Error('Use a JPG, PNG, WebP or GIF picture.')
-        }
-        const res = await fetch('/api/feed/images', {
-          method: 'POST',
-          headers: { 'content-type': body.type || 'application/octet-stream' },
-          body,
-        })
-        const data = await res.json().catch(() => ({}))
-        if (!res.ok || !data?.ok || !data.hash) {
-          throw new Error(data?.error || 'Could not add that picture. Try again.')
-        }
+        const hash = await uploadPicture(file)
         setItems((prev) =>
-          prev.map((it) => (it.id === id ? { ...it, status: 'ready', hash: data.hash } : it)),
+          prev.map((it) => (it.id === id ? { ...it, status: 'ready', hash } : it)),
         )
       } catch (err) {
         drop(id)

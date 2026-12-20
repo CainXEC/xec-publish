@@ -215,11 +215,27 @@ describe('priceFeedPost — pictures', () => {
     expect(r.ok).toBe(false)
   })
 
-  it('no picture fee on an article comment (pictures never show there)', () => {
+  it('an article comment pays 1,000 XEC per picture too', () => {
     const r = priceFeedPost(withImageMarkers('hi', [A]))
     expect(r.ok).toBe(true)
-    expect(r.images).toBe(0)
-    expect(r.costXec).toBe(FEED_MIN_XEC)
+    expect(r.images).toBe(1)
+    expect(r.chars).toBe(2)
+    expect(r.costXec).toBe(FEED_MIN_XEC + FEED_IMAGE_SURCHARGE_XEC)
+    const four = priceFeedPost(withImageMarkers('hi', [A, A, B, B]))
+    expect(four.images).toBe(4)
+    expect(four.costXec).toBe(FEED_MIN_XEC + 4000)
+  })
+
+  it('an article comment\'s 2,000-character cap counts only the words', () => {
+    const atCap = priceFeedPost(withImageMarkers('y'.repeat(2000), [A, B]))
+    expect(atCap.ok).toBe(true)
+    expect(atCap.costXec).toBe(2000 + 2000)
+    expect(priceFeedPost(withImageMarkers('y'.repeat(2001), [A])).ok).toBe(false)
+  })
+
+  it('refuses more than 4 pictures on an article comment', () => {
+    const many = withImageMarkers('hi', ['1', '2', '3', '4', '5'].map((c) => c.repeat(64)))
+    expect(priceFeedPost(many).ok).toBe(false)
   })
 
   it('posts without pictures are priced exactly as before', () => {

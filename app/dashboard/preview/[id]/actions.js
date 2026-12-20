@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation'
 import { warmOgImageForPost } from '@/app/dashboard/warmOgImage'
 import { adminDb } from '@/lib/db'
 import { getAuthedAccount } from '@/lib/authHelpers'
+import { unpaidArticleImages } from '@/lib/articleImages'
 
 export async function publishDraftPost(formData) {
   const rawId = formData.get('postId')
@@ -28,7 +29,7 @@ export async function publishDraftPost(formData) {
   // publish-fee bypass — it flipped published=true for any unpaid draft.
   const { data: existing, error: exErr } = await supabase
     .from('posts')
-    .select('id, slug, publish_paid, published_at')
+    .select('id, slug, publish_paid, published_at, body, paid_images')
     .eq('id', postId)
     .eq('author_id', acct.authorId)
     .maybeSingle()
@@ -37,7 +38,9 @@ export async function publishDraftPost(formData) {
     redirect('/dashboard')
   }
 
-  if (existing.publish_paid !== true) {
+  // Pictures are paid for too (lib/articleImages): one added after the fee was
+  // paid has to be paid for before this draft goes live.
+  if (existing.publish_paid !== true || unpaidArticleImages(existing.body, existing.paid_images).length > 0) {
     // Plain <form action> — there's no client handler to hand a needsPayment
     // result to, so the outcome rides back to the preview page as a flag.
     redirect(`/dashboard/preview/${encodeURIComponent(postId)}?needsPayment=1`)

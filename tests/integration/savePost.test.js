@@ -143,3 +143,90 @@ describe('savePost published semantics', () => {
     expect(db.state.lastInsertPayload.published).toBe(false)
   })
 })
+
+describe('savePost — pictures in articles', () => {
+  const A = 'a'.repeat(64)
+  const B = 'b'.repeat(64)
+  const slot = (h) => `<div class="pimg-slot" data-image="${h}"></div>`
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    db.state.lastUpdatePayload = null
+    db.state.existingRow = {
+      id: 'post-1',
+      author_id: 'author-1',
+      publish_paid: true,
+      published_at: '2026-12-01T00:00:00Z',
+      paid_images: [A],
+    }
+  })
+
+  it('stores each picture as one canonical placeholder', async () => {
+    const { savePost } = await import('@/app/dashboard/savePost')
+    await savePost({
+      forceId: 'post-1',
+      title: 'T',
+      body: `${BODY}<div data-image="${A}" class="pimg-slot">junk</div><img src="https://evil.example/x.png">`,
+      priceXec: 100,
+    })
+    expect(db.state.lastUpdatePayload.body).toBe(`${BODY}${slot(A)}`)
+  })
+
+  it('a publish/update with every picture paid for goes through', async () => {
+    const { savePost } = await import('@/app/dashboard/savePost')
+    const res = await savePost({
+      forceId: 'post-1',
+      nextPublished: true,
+      isEditMode: true,
+      published: true,
+      title: 'T',
+      body: `${BODY}${slot(A)}`,
+      priceXec: 100,
+    })
+    expect(res.ok).toBe(true)
+  })
+
+  it('a picture added after paying holds the publish until it is paid for', async () => {
+    const { savePost } = await import('@/app/dashboard/savePost')
+    const res = await savePost({
+      forceId: 'post-1',
+      nextPublished: true,
+      isEditMode: true,
+      published: true,
+      title: 'T',
+      body: `${BODY}${slot(A)}${slot(B)}`,
+      priceXec: 100,
+    })
+    expect(res.ok).toBe(false)
+    expect(res.needsPayment).toBe(true)
+    expect(res.unpaidPictures).toBe(1)
+  })
+
+  it('the same picture placed twice needs a second payment', async () => {
+    const { savePost } = await import('@/app/dashboard/savePost')
+    const res = await savePost({
+      forceId: 'post-1',
+      nextPublished: true,
+      isEditMode: true,
+      published: true,
+      title: 'T',
+      body: `${BODY}${slot(A)}${slot(A)}`,
+      priceXec: 100,
+    })
+    expect(res.needsPayment).toBe(true)
+    expect(res.unpaidPictures).toBe(1)
+  })
+
+  it('refuses more than 20 pictures', async () => {
+    const { savePost } = await import('@/app/dashboard/savePost')
+    const res = await savePost({
+      forceId: 'post-1',
+      title: 'T',
+      body: BODY + Array.from({ length: 21 }, () => slot(A)).join(''),
+      priceXec: 100,
+    })
+    expect(res.ok).toBe(false)
+    expect(res.error).toMatch(/20 pictures/)
+    expect(db.state.lastUpdatePayload).toBeNull()
+  })
+})

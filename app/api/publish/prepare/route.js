@@ -5,13 +5,17 @@ import { rateLimit, getClientIp } from '@/lib/rateLimit'
 import { adminDb } from '@/lib/db'
 import { getAuthedAccount } from '@/lib/authHelpers'
 import { encodeFeedOpReturnRaw, contentHashHex, FEED_ACTION } from '@/lib/feedProtocol'
+import { articlePublishFeeXec, unpaidArticleImages } from '@/lib/articleImages'
 
 // GET /api/publish/prepare?postId=<uuid>
 //
-// Returns the POWR publish envelope (OP_6) the paywall should hand to Cashtab.
-// The contentHash is computed here from the CANONICAL stored body so it always
-// matches what verify-publish-payment recomputes — the client never hashes, so
-// there's no client/server drift. Authed to the owning author only.
+// Returns the POWR publish envelope (OP_6) the paywall should hand to Cashtab,
+// and what to pay: `feeXec` = the flat 1,000 XEC publish fee (first publish only)
+// plus 1,000 XEC per picture not yet paid for (lib/articleImages). Both the
+// contentHash and the fee are computed here from the CANONICAL stored body so
+// they always match what verify-publish-payment recomputes — the client never
+// hashes or prices, so there's no client/server drift. Authed to the owning
+// author only.
 export async function GET(request) {
   const ip = getClientIp(request)
   if (!(await rateLimit(ip, 30, 60, 'publish-prepare'))) {
@@ -35,7 +39,7 @@ export async function GET(request) {
 
   const { data: post, error } = await admin
     .from('posts')
-    .select('id, author_id, body')
+    .select('id, author_id, body, publish_paid, paid_images')
     .eq('id', postId)
     .maybeSingle()
 
@@ -55,5 +59,12 @@ export async function GET(request) {
     contentHash,
   })
 
-  return NextResponse.json({ ok: true, opReturnRaw }, { status: 200 })
+  const publishPaid = post.publish_paid === true
+  const unpaidPictures = unpaidArticleImages(post.body, post.paid_images).length
+  const feeXec = articlePublishFeeXec({ publishPaid, unpaidCount: unpaidPictures })
+
+  return NextResponse.json(
+    { ok: true, opReturnRaw, feeXec, publishPaid, unpaidPictures },
+    { status: 200 },
+  )
 }

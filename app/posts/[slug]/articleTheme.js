@@ -122,6 +122,16 @@ export const ARTICLE_CSS = `
    typography out of the card without changing those rules' specificity. */
 .pow-article .prose :is(.xembed-slot,.egift-slot){margin:1.4em 0;}
 .pow-article .prose :is(.xembed-slot .xembed,.egift-slot .egift){margin:0;}
+/* A picture in an article body (lib/articleImages): its own block, centered,
+   never wider than the column or taller than the screen. Border + radius come
+   from the shared .prose img rule below. Tap opens the full-size viewer. */
+.pow-article .prose .pimg-slot{margin:1.4em 0;text-align:center;line-height:0;}
+.pow-article .prose .pimg-slot img{display:inline-block;max-height:85vh;cursor:zoom-in;margin:0;}
+.pow-article .prose .pimg-slot.pimg-gone{display:flex;align-items:center;justify-content:center;min-height:90px;
+  border:1px solid var(--line);border-radius:12px;color:var(--dim);font-size:12px;line-height:1.4;
+  font-family:'JetBrains Mono', ui-monospace, monospace;}
+.pow-article .prose .pimg-slot.pimg-gone img{display:none;}
+.pow-article .prose .pimg-slot.pimg-gone::after{content:'Picture unavailable';}
 /* Book-style justified body text: the running text fills the column to BOTH
    margins (a crisp right edge like the comment cards, not a ragged one).
    hyphens:auto keeps the inter-word spacing even — important on the narrow
