@@ -30,6 +30,8 @@ import { youTubeIdForPost, stripYouTubeLink } from '@/lib/youtubeLinks'
 import YouTubeEmbed from '@/components/feed/YouTubeEmbed'
 import { xPostIdForPost, stripXPostLink } from '@/lib/xLinks'
 import XEmbed from '@/components/feed/XEmbed'
+import FeedImages from '@/components/feed/FeedImages'
+import { imageHashesForPost, stripImageMarkers, labelImageMarkers } from '@/lib/feedImages'
 import { egiftHrefForPost, labelEgiftLinks, stripEgiftLink } from '@/lib/egiftLinks'
 import EgiftEmbed from '@/components/feed/EgiftEmbed'
 import { FEED_ACTION } from '@/lib/feedProtocol'
@@ -294,6 +296,8 @@ export default function FeedPost({ post, onReplied, onQuoted, viewerAccountId = 
   const xId = xPostIdForPost(post)
   // A gift link shows as a card with its preview picture (no surcharge).
   const giftHref = egiftHrefForPost(post)
+  // Uploaded pictures ([image:<hash>] markers) show as a grid under the text.
+  const imageHashes = imageHashesForPost(post)
   // On-site links render as an embed/card that IS the link, so strip the raw URL
   // from the displayed text (an article link → ArticleCard; a feed-post link →
   // QuotedEmbed). Keep `body` intact for the card's slug/txid detection.
@@ -303,6 +307,7 @@ export default function FeedPost({ post, onReplied, onQuoted, viewerAccountId = 
   displayBody = ytId ? stripYouTubeLink(displayBody) : displayBody
   displayBody = xId ? stripXPostLink(displayBody) : displayBody
   displayBody = giftHref ? stripEgiftLink(displayBody) : displayBody
+  displayBody = stripImageMarkers(displayBody)
   const clampedBody = clampBody(displayBody, FEED_CLAMP_CHARS)
   const isLong = clampedBody !== displayBody
   const shownBody = expanded ? displayBody : clampedBody
@@ -469,7 +474,7 @@ export default function FeedPost({ post, onReplied, onQuoted, viewerAccountId = 
     let t = extractArticleSlug(raw) ? stripArticleLink(raw) : raw
     t = extractFeedPostTxid(t) ? stripFeedPostLink(t) : t
     t = extractForumSlug(t) ? stripForumLink(t) : t
-    t = labelEgiftLinks(t).trim()
+    t = labelImageMarkers(labelEgiftLinks(t)).trim()
     return t.length > PARENT_CLAMP_CHARS ? `${t.slice(0, PARENT_CLAMP_CHARS).trimEnd()}…` : t
   })()
 
@@ -503,7 +508,7 @@ export default function FeedPost({ post, onReplied, onQuoted, viewerAccountId = 
     let t = extractArticleSlug(raw) ? stripArticleLink(raw) : raw
     t = extractFeedPostTxid(t) ? stripFeedPostLink(t) : t
     t = extractForumSlug(t) ? stripForumLink(t) : t
-    t = labelEgiftLinks(t).trim()
+    t = labelImageMarkers(labelEgiftLinks(t)).trim()
     return t.length > TOP_REPLY_CLAMP_CHARS ? `${t.slice(0, TOP_REPLY_CLAMP_CHARS).trimEnd()}…` : t
   })()
 
@@ -633,6 +638,8 @@ export default function FeedPost({ post, onReplied, onQuoted, viewerAccountId = 
               ) : null}
             </p>
           ) : null}
+
+          <FeedImages hashes={imageHashes} />
 
           {isPoll ? <PollCard post={post} optionOverrides={translatedOptions} /> : null}
 

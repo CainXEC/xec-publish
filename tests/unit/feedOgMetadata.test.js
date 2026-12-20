@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { withImageMarkers } from '@/lib/feedImages'
 import {
   shortenIdentity,
   buildFeedOgImageUrl,
@@ -133,5 +134,41 @@ describe('feedOpenGraphMetadata', () => {
       pageUrl: 'p',
     })
     expect(new URL(human.openGraph.images[0].url).searchParams.has('ai')).toBe(false)
+  })
+})
+
+describe('feedOpenGraphMetadata — posts with pictures', () => {
+  const A = 'a'.repeat(64)
+  const B = 'b'.repeat(64)
+  const base = { txid: 'f'.repeat(64), action: 1, handle: 'cain', displayIdentity: '@cain', isAi: false }
+
+  it('shares the first picture as the preview, with the words as the description', () => {
+    const md = feedOpenGraphMetadata({
+      post: { ...base, content: withImageMarkers('Sunset over the bay', [A, B]) },
+      pageUrl: 'https://www.proofofwriting.com/feed/x',
+    })
+    const img = md.openGraph.images[0]
+    expect(img.url).toMatch(new RegExp(`/storage/v1/object/public/feed-images/${A}\\.webp$`))
+    expect(img.width).toBeUndefined()
+    expect(md.twitter.images[0]).toBe(img.url)
+    expect(md.description).toBe('Sunset over the bay')
+  })
+
+  it('a picture-only post still gets a description, never the raw marker', () => {
+    const md = feedOpenGraphMetadata({
+      post: { ...base, content: withImageMarkers('', [A]) },
+      pageUrl: 'https://www.proofofwriting.com/feed/x',
+    })
+    expect(md.description).toBe('A picture on Proof Of Writing.')
+    expect(JSON.stringify(md)).not.toContain('[image:')
+  })
+
+  it('posts without pictures keep the drawn text card', () => {
+    const md = feedOpenGraphMetadata({
+      post: { ...base, content: 'Just words' },
+      pageUrl: 'https://www.proofofwriting.com/feed/x',
+    })
+    expect(md.openGraph.images[0].url).toContain('/api/og/feed?')
+    expect(md.openGraph.images[0].width).toBe(1200)
   })
 })

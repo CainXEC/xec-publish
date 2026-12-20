@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { mentionLabel, tokenizeContent } from '@/lib/contentLinks'
 import { egiftLinkLabel } from '@/lib/egiftLinks'
+import { labelImageMarkers } from '@/lib/feedImages'
 
 /**
  * Render a plain-text feed body with the inline links the feed allows:
@@ -19,7 +20,10 @@ export default function FeedBody({ text }) {
   // space under a post (bodies render with white-space:pre-wrap). Interior line
   // breaks are preserved. New posts arrive already trimmed (ComposeBox); this also
   // cleans up older posts stored before that trimming.
-  const tokens = tokenizeContent(typeof text === 'string' ? text.trim() : text)
+  // Surfaces that show a post's pictures strip the [image:…] markers upstream;
+  // any surface that doesn't still never shows the raw marker — it reads
+  // "[picture]".
+  const tokens = tokenizeContent(typeof text === 'string' ? labelImageMarkers(text).trim() : text)
   if (tokens.length === 0) return null
   return tokens.map((t, i) => {
     if (t.type === 'mention') {

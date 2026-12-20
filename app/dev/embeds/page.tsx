@@ -23,6 +23,17 @@ const SAMPLES = [
   "https://twitter.com/jack/status/20",
   "https://x.com/nobody/status/1",
 ];
+// Pictures: 1–4 sample pictures (drawn by the bench), and one that isn't stored.
+const pic = (c: string) => `[image:${c.repeat(64)}]`;
+const PICTURES = [
+  `One picture, kept at its own shape.\n\n${pic("1")}`,
+  `Two side by side\n\n${pic("1")}\n${pic("2")}`,
+  `Three: one big, two stacked\n\n${pic("2")}\n${pic("3")}\n${pic("4")}`,
+  `Four in a grid\n\n${pic("1")}\n${pic("2")}\n${pic("3")}\n${pic("4")}`,
+  `${pic("1")}`,
+  `The same picture four times (pays 4×)\n\n${pic("3")}\n${pic("3")}\n${pic("3")}\n${pic("3")}`,
+  `A picture that was removed\n\n${pic("e")}`,
+];
 const GIFTS = [
   `Happy birthday @cain! ${gift("terminal")}`,
   `Two gifts, and a plain link to egift.cash: ${gift("inkwash")} ${gift("signal")}`,
@@ -40,5 +51,5 @@ const ARTICLE =
 export default function DevEmbedsPage() {
   if (process.env.NODE_ENV === "production") notFound();
   const articleHtml = sanitizePostBodyHtml(transformArticleBodyLinks(ARTICLE));
-  return <Bench samples={[...GIFTS, `Best photo ever, still. ${SAMPLES[0]}`, ...SAMPLES.slice(1)]} articleHtml={articleHtml} />;
+  return <Bench samples={[...PICTURES, ...GIFTS, `Best photo ever, still. ${SAMPLES[0]}`, ...SAMPLES.slice(1)]} articleHtml={articleHtml} />;
 }

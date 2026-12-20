@@ -1,0 +1,157 @@
+export const runtime = 'nodejs'
+// Cleaning + the safety check can take a few seconds on a big picture.
+export const maxDuration = 60
+
+import { createHash } from 'node:crypto'
+import { NextResponse } from 'next/server'
+import sharp from 'sharp'
+import { adminDb } from '@/lib/db'
+import { getAuthedAccount } from '@/lib/authHelpers'
+import { rateLimit } from '@/lib/rateLimit'
+import { FEED_IMAGE_BUCKET } from '@/lib/feedImages'
+import { moderateImage, ModerationUnavailableError } from '@/lib/moderateImage'
+
+// =============================================================================
+//  POST /api/feed/images — upload ONE picture for a feed post.
+//
+//  Body: the raw picture bytes (the composer already shrank it to ≤2048px JPEG
+//  in the browser, so it's well under Vercel's 4.5 MB request limit).
+//
+//  1. Logged-in accounts only, rate-limited per account (uploads happen BEFORE
+//     the post is paid for, so they need their own brake).
+//  2. Cleaned: decoded and re-encoded to WebP by sharp — turned upright, capped
+//     at 2048px, and every bit of metadata (GPS location, camera, comments)
+//     dropped. Anything sharp can't decode as an ordinary picture is refused.
+//  3. Safety-checked (lib/moderateImage) on a small copy. A refused picture is
+//     recorded in feed_images as 'blocked' and its file is NEVER stored.
+//  4. Stored in the public `feed-images` bucket as <sha256>.webp and recorded.
+//
+//  Returns { ok, hash, width, height }. The composer puts [image:<hash>] in the
+//  post text (lib/feedImages), so the on-chain hash commits to these bytes.
+// =============================================================================
+
+const MAX_UPLOAD_BYTES = 4 * 1024 * 1024
+const MAX_SIDE = 2048
+const CHECK_SIDE = 1024
+const ALLOWED_FORMATS = new Set(['jpeg', 'png', 'webp', 'gif', 'avif'])
+const UPLOADS_PER_HOUR = 30
+
+const REFUSED_MESSAGE =
+  'This picture can’t be posted. Pictures with nudity, gore or hateful imagery aren’t allowed.'
+
+function fail(status, error) {
+  return NextResponse.json({ ok: false, error }, { status })
+}
+
+export async function POST(request) {
+  const acct = await getAuthedAccount().catch(() => null)
+  if (!acct?.accountId) return fail(401, 'Log in to add pictures.')
+
+  if (!(await rateLimit(`acct:${acct.accountId}`, UPLOADS_PER_HOUR, 3600, 'feed-image-upload'))) {
+    return fail(429, 'Too many pictures for now. Try again in a while.')
+  }
+
+  const declared = Number(request.headers.get('content-length') || 0)
+  if (declared > MAX_UPLOAD_BYTES) return fail(413, 'That picture is too big (4 MB max).')
+  let input
+  try {
+    input = Buffer.from(await request.arrayBuffer())
+  } catch {
+    return fail(400, 'Could not read the picture.')
+  }
+  if (input.length === 0) return fail(400, 'No picture received.')
+  if (input.length > MAX_UPLOAD_BYTES) return fail(413, 'That picture is too big (4 MB max).')
+
+  // ---- 2. clean ------------------------------------------------------------
+  let cleaned
+  try {
+    const opts = { limitInputPixels: 50_000_000, failOn: 'error' }
+    const meta = await sharp(input, opts).metadata()
+    if (!ALLOWED_FORMATS.has(meta.format)) {
+      return fail(415, 'Use a JPG, PNG, WebP or GIF picture.')
+    }
+    cleaned = await sharp(input, opts)
+      .rotate() // apply the phone's orientation flag before the flag is dropped
+      .resize({ width: MAX_SIDE, height: MAX_SIDE, fit: 'inside', withoutEnlargement: true })
+      .webp({ quality: 82 })
+      .toBuffer({ resolveWithObject: true })
+  } catch {
+    return fail(415, 'That file isn’t a picture we can use.')
+  }
+  const bytes = cleaned.data
+  const { width, height } = cleaned.info
+  const hash = createHash('sha256').update(bytes).digest('hex')
+
+  const db = adminDb()
+  const { data: existing, error: readErr } = await db
+    .from('feed_images')
+    .select('status')
+    .eq('hash', hash)
+    .maybeSingle()
+  if (readErr) {
+    console.error('[feed-images] lookup failed:', readErr.message)
+    return fail(500, 'Could not save the picture. Try again.')
+  }
+  // The same picture again: already checked + stored (or already refused).
+  if (existing?.status === 'ok') return NextResponse.json({ ok: true, hash, width, height })
+  if (existing) return fail(422, REFUSED_MESSAGE)
+
+  // ---- 3. safety check -----------------------------------------------------
+  let verdict
+  try {
+    const small = await sharp(bytes)
+      .resize({ width: CHECK_SIDE, height: CHECK_SIDE, fit: 'inside', withoutEnlargement: true })
+      .flatten({ background: '#ffffff' })
+      .jpeg({ quality: 80 })
+      .toBuffer()
+    verdict = await moderateImage(small)
+  } catch (err) {
+    const why = err instanceof ModerationUnavailableError ? err.message : String(err)
+    console.error('[feed-images] safety check unavailable:', why)
+    return fail(503, 'We couldn’t check this picture right now. Try again in a moment.')
+  }
+
+  if (!verdict.allowed) {
+    if (verdict.category === 'child_safety') {
+      console.error(`[feed-images] CHILD-SAFETY refusal: account ${acct.accountId}, picture ${hash}`)
+    }
+    const { error } = await db.from('feed_images').upsert(
+      {
+        hash,
+        account_id: acct.accountId,
+        status: 'blocked',
+        category: verdict.category,
+        reason: verdict.reason,
+        width,
+        height,
+        bytes: bytes.length,
+      },
+      { onConflict: 'hash' },
+    )
+    if (error) console.error('[feed-images] could not record refusal:', error.message)
+    return fail(422, REFUSED_MESSAGE)
+  }
+
+  // ---- 4. store ------------------------------------------------------------
+  const { error: upErr } = await db.storage
+    .from(FEED_IMAGE_BUCKET)
+    .upload(`${hash}.webp`, bytes, { contentType: 'image/webp', cacheControl: '3600', upsert: true })
+  if (upErr) {
+    console.error('[feed-images] storage upload failed:', upErr.message)
+    return fail(500, 'Could not save the picture. Try again.')
+  }
+  const { error: insErr } = await db.from('feed_images').upsert(
+    {
+      hash,
+      account_id: acct.accountId,
+      status: 'ok',
+      width,
+      height,
+      bytes: bytes.length,
+    },
+    { onConflict: 'hash' },
+  )
+  if (insErr) console.error('[feed-images] could not record upload:', insErr.message)
+
+  return NextResponse.json({ ok: true, hash, width, height })
+}

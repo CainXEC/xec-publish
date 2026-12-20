@@ -1,0 +1,173 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { createHash } from 'node:crypto'
+import sharp from 'sharp'
+
+// Real sharp (the cleaning is the thing under test); fake login, rate limit,
+// database + storage, and safety check.
+const mocks = vi.hoisted(() => {
+  class ModerationUnavailableError extends Error {}
+  return {
+    acct: { accountId: '11111111-1111-1111-1111-111111111111' },
+    rateLimit: vi.fn(),
+    moderateImage: vi.fn(),
+    ModerationUnavailableError,
+    rows: new Map(),
+    uploads: [],
+    upserts: [],
+  }
+})
+
+vi.mock('@/lib/authHelpers', () => ({ getAuthedAccount: async () => mocks.acct }))
+vi.mock('@/lib/rateLimit', () => ({ rateLimit: mocks.rateLimit }))
+vi.mock('@/lib/moderateImage', () => ({
+  moderateImage: mocks.moderateImage,
+  ModerationUnavailableError: mocks.ModerationUnavailableError,
+}))
+vi.mock('@/lib/db', () => ({
+  adminDb: () => ({
+    from: () => ({
+      select: () => ({
+        eq: (_col, hash) => ({
+          maybeSingle: async () => ({ data: mocks.rows.get(hash) ?? null, error: null }),
+        }),
+      }),
+      upsert: async (row) => {
+        mocks.upserts.push(row)
+        mocks.rows.set(row.hash, row)
+        return { error: null }
+      },
+    }),
+    storage: {
+      from: (bucket) => ({
+        upload: async (path, bytes, opts) => {
+          mocks.uploads.push({ bucket, path, bytes, opts })
+          return { error: null }
+        },
+      }),
+    },
+  }),
+}))
+
+import { POST } from '@/app/api/feed/images/route'
+
+const post = (body, type = 'image/jpeg') =>
+  POST(
+    new Request('https://example.test/api/feed/images', {
+      method: 'POST',
+      headers: { 'content-type': type },
+      body,
+    }),
+  )
+
+/** A 3000×1500 photo-like JPEG carrying camera + GPS metadata. */
+async function phonePhoto() {
+  return sharp({ create: { width: 3000, height: 1500, channels: 3, background: { r: 40, g: 120, b: 200 } } })
+    .withExif({
+      IFD0: { Make: 'TestPhone', Model: 'X1', Copyright: 'private' },
+      IFD3: { GPSLatitudeRef: 'N', GPSLatitude: '37/1 46/1 30/1', GPSLongitudeRef: 'W', GPSLongitude: '122/1 25/1 9/1' },
+    })
+    .jpeg({ quality: 90 })
+    .toBuffer()
+}
+
+describe('POST /api/feed/images', () => {
+  beforeEach(() => {
+    mocks.acct = { accountId: '11111111-1111-1111-1111-111111111111' }
+    mocks.rateLimit.mockReset().mockResolvedValue(true)
+    mocks.moderateImage.mockReset().mockResolvedValue({ allowed: true, category: 'none', reason: 'ok' })
+    mocks.rows.clear()
+    mocks.uploads.length = 0
+    mocks.upserts.length = 0
+  })
+
+  it('cleans, checks and stores a picture under the sha256 of the stored bytes', async () => {
+    const input = await phonePhoto()
+    expect((await sharp(input).metadata()).exif).toBeTruthy() // the test photo really carries metadata
+
+    const res = await post(input)
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(body.ok).toBe(true)
+    expect(body.width).toBe(2048) // capped at 2048 on the long side
+    expect(body.height).toBe(1024)
+
+    expect(mocks.uploads).toHaveLength(1)
+    const { bucket, path, bytes, opts } = mocks.uploads[0]
+    expect(bucket).toBe('feed-images')
+    expect(path).toBe(`${body.hash}.webp`)
+    expect(opts.contentType).toBe('image/webp')
+    expect(createHash('sha256').update(bytes).digest('hex')).toBe(body.hash)
+
+    const stored = await sharp(bytes).metadata()
+    expect(stored.format).toBe('webp')
+    expect(stored.exif).toBeUndefined() // GPS + camera data gone
+    expect(stored.icc).toBeUndefined()
+
+    expect(mocks.moderateImage).toHaveBeenCalledTimes(1)
+    const checked = await sharp(mocks.moderateImage.mock.calls[0][0]).metadata()
+    expect(checked.format).toBe('jpeg')
+    expect(Math.max(checked.width, checked.height)).toBeLessThanOrEqual(1024)
+
+    expect(mocks.upserts.at(-1)).toMatchObject({ hash: body.hash, status: 'ok', account_id: mocks.acct.accountId })
+  })
+
+  it('refuses a picture the safety check rejects, and never stores it', async () => {
+    mocks.moderateImage.mockResolvedValue({ allowed: false, category: 'sexual', reason: 'nudity' })
+    const res = await post(await phonePhoto())
+    expect(res.status).toBe(422)
+    expect(mocks.uploads).toHaveLength(0)
+    expect(mocks.upserts.at(-1)).toMatchObject({ status: 'blocked', category: 'sexual' })
+  })
+
+  it('refuses the same picture again without re-checking it', async () => {
+    mocks.moderateImage.mockResolvedValue({ allowed: false, category: 'violence', reason: 'gore' })
+    const input = await phonePhoto()
+    await post(input)
+    mocks.moderateImage.mockClear()
+    const res = await post(input)
+    expect(res.status).toBe(422)
+    expect(mocks.moderateImage).not.toHaveBeenCalled()
+  })
+
+  it('re-uses an already-stored picture without re-checking it', async () => {
+    const input = await phonePhoto()
+    const first = await (await post(input)).json()
+    mocks.moderateImage.mockClear()
+    const again = await post(input)
+    expect(again.status).toBe(200)
+    expect((await again.json()).hash).toBe(first.hash)
+    expect(mocks.moderateImage).not.toHaveBeenCalled()
+  })
+
+  it('says "try again" when the safety check can’t run — never stores unchecked', async () => {
+    mocks.moderateImage.mockRejectedValue(new mocks.ModerationUnavailableError('down'))
+    const res = await post(await phonePhoto())
+    expect(res.status).toBe(503)
+    expect(mocks.uploads).toHaveLength(0)
+  })
+
+  it('needs a logged-in account', async () => {
+    mocks.acct = null
+    const res = await post(await phonePhoto())
+    expect(res.status).toBe(401)
+  })
+
+  it('is rate limited per account', async () => {
+    mocks.rateLimit.mockResolvedValue(false)
+    const res = await post(await phonePhoto())
+    expect(res.status).toBe(429)
+    expect(mocks.rateLimit.mock.calls[0][0]).toBe(`acct:${mocks.acct.accountId}`)
+  })
+
+  it('refuses files that are not ordinary pictures', async () => {
+    const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>')
+    expect((await post(svg, 'image/svg+xml')).status).toBe(415)
+    expect((await post(Buffer.from('not a picture at all'), 'image/png')).status).toBe(415)
+    expect(mocks.uploads).toHaveLength(0)
+  })
+
+  it('refuses an oversized upload', async () => {
+    const big = Buffer.alloc(4 * 1024 * 1024 + 1)
+    expect((await post(big)).status).toBe(413)
+  })
+})

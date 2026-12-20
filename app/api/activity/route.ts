@@ -19,6 +19,7 @@ import { priceForHandle } from "@/lib/handlePricing";
 import { displayHandlesByAccountId } from "@/lib/authorDisplayHandles";
 import { FORUM_CREATE_FEE_XEC } from "@/lib/forums";
 import { labelEgiftLinks } from "@/lib/egiftLinks";
+import { labelImageMarkers } from "@/lib/feedImages";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -72,7 +73,7 @@ export type ActivityItem = {
 };
 
 const snippet = (s: unknown, n = 56) => {
-  const t = labelEgiftLinks(String(s ?? "")).replace(/\s+/g, " ").trim();
+  const t = labelImageMarkers(labelEgiftLinks(String(s ?? ""))).replace(/\s+/g, " ").trim();
   if (!t) return null;
   return t.length > n ? `${t.slice(0, n - 1)}…` : t;
 };

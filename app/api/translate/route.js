@@ -22,6 +22,7 @@ import { adminDb } from '@/lib/db'
 import { getPublishedPostBySlug } from '@/lib/getPublishedPostBySlug'
 import { preparePublicPostPageData } from '@/lib/preparePublicPostPageData'
 import { contentHashHex } from '@/lib/feedProtocol'
+import { stripImageMarkers } from '@/lib/feedImages'
 import { splitForumContent } from '@/lib/forumPost'
 import { getClientIp, rateLimit, getRedis } from '@/lib/rateLimit'
 import { normalizeLang, langName } from '@/lib/translateLangs'
@@ -121,6 +122,8 @@ export async function POST(request) {
       }
       // A gift link shows as a card under the translation, not inside it.
       sourceText = stripEgiftLink(sourceText) || sourceText
+      // Pictures show under the translation too — their markers aren't words.
+      sourceText = stripImageMarkers(sourceText)
     } else if (kind === 'comment') {
       const supabase = adminDb()
       const { data: comment } = await supabase

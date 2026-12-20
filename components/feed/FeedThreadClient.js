@@ -39,6 +39,8 @@ import ForumComments from '@/components/feed/ForumComments'
 import YouTubeEmbed from '@/components/feed/YouTubeEmbed'
 import { xPostIdForPost, stripXPostLink } from '@/lib/xLinks'
 import XEmbed from '@/components/feed/XEmbed'
+import FeedImages from '@/components/feed/FeedImages'
+import { imageHashesForPost, stripImageMarkers } from '@/lib/feedImages'
 import { egiftHrefForPost, stripEgiftLink } from '@/lib/egiftLinks'
 import EgiftEmbed from '@/components/feed/EgiftEmbed'
 import { FEED_ACTION } from '@/lib/feedProtocol'
@@ -46,12 +48,13 @@ import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { FEED_CSS } from '@/components/feed/feedTheme'
 
 /** Strip both on-site link kinds (article + feed post) from displayed text — each
- *  is shown as its own embed/card, so the raw URL is redundant. */
+ *  is shown as its own embed/card, so the raw URL is redundant. Picture markers
+ *  go too: the pictures render as a grid under the text. */
 function displayTextFor(content) {
   let text = extractArticleSlug(content) ? stripArticleLink(content) : content
   text = extractFeedPostTxid(text) ? stripFeedPostLink(text) : text
   text = extractForumSlug(text) ? stripForumLink(text) : text
-  return text
+  return stripImageMarkers(text)
 }
 
 function truncateAddress(addr) {
@@ -199,6 +202,7 @@ function AncestorNode({ post, top = false, onOpenThread = null }) {
             {expanded ? 'Show less' : 'Show more'}
           </button>
         ) : null}
+        <FeedImages hashes={imageHashesForPost(post)} />
         {post.quoted_txid ? (
           <QuotedEmbed post={post.quoted ?? null} onOpenThread={onOpenThread} />
         ) : null}
@@ -566,6 +570,7 @@ export default function FeedThreadClient({
                       </p>
                     ) : null
                   })()}
+                  <FeedImages hashes={imageHashesForPost(post)} />
                   {post.card_kind === 'poll' ? (
                     <PollCard post={post} optionOverrides={translatedOptions} />
                   ) : null}

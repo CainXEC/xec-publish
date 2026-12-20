@@ -10,6 +10,8 @@ import TranslateButton from '@/components/TranslateButton'
 import YouTubeEmbed from '@/components/feed/YouTubeEmbed'
 import { youTubeIdForPost, stripYouTubeLink } from '@/lib/youtubeLinks'
 import XEmbed from '@/components/feed/XEmbed'
+import FeedImages from '@/components/feed/FeedImages'
+import { imageHashesForPost, stripImageMarkers } from '@/lib/feedImages'
 import { xPostIdForPost, stripXPostLink } from '@/lib/xLinks'
 import EgiftEmbed from '@/components/feed/EgiftEmbed'
 import { egiftHrefForPost, stripEgiftLink } from '@/lib/egiftLinks'
@@ -72,6 +74,7 @@ function CommentNode({ comment, childrenByParent, viewerAccountId, onReplyAdded,
   if (xId) shownBody = stripXPostLink(shownBody)
   const giftHref = egiftHrefForPost(comment)
   if (giftHref) shownBody = stripEgiftLink(shownBody)
+  shownBody = stripImageMarkers(shownBody)
 
   return (
     <div
@@ -112,6 +115,7 @@ function CommentNode({ comment, childrenByParent, viewerAccountId, onReplyAdded,
                 <FeedBody text={translated ?? shownBody} />
               </p>
             ) : null}
+            <FeedImages hashes={imageHashesForPost(comment)} />
             <YouTubeEmbed id={ytId} />
             <XEmbed id={xId} />
             <EgiftEmbed href={giftHref} />

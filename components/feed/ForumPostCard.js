@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import FeedBody from '@/components/feed/FeedBody'
+import { extractImageHashes, stripImageMarkers } from '@/lib/feedImages'
 import { REACTIONS } from '@/lib/reactions'
 import { isSelectingWithin, wasDrag } from '@/lib/selectionGuard'
 import { extractArticleSlug, stripArticleLink } from '@/lib/articleLinks'
@@ -41,7 +42,7 @@ function previewTextFor(content) {
   text = extractYouTubeId(text) ? stripYouTubeLink(text) : text
   text = extractXPostId(text) ? stripXPostLink(text) : text
   text = stripEgiftLink(text)
-  return text
+  return stripImageMarkers(text)
 }
 
 function CardByline({ identity, color }) {
@@ -95,6 +96,8 @@ export default function ForumPostCard({ post }) {
   // Same for an embedded X post: a chip here, the full card on the post page.
   const hasXPost = extractXPostId(post.content ?? '') != null
   const hasGift = extractEgiftHref(post.content) != null
+  // Pictures: a chip here too; the pictures themselves are on the post page.
+  const pictureCount = extractImageHashes(post.content ?? '').length
 
   return (
     <article
@@ -123,6 +126,11 @@ export default function ForumPostCard({ post }) {
       {hasVideo ? <span className="forumcard-video">▶ Video</span> : null}
       {hasXPost ? <span className="forumcard-video">𝕏 Post</span> : null}
       {hasGift ? <span className="forumcard-video">🎁 eGift</span> : null}
+      {pictureCount ? (
+        <span className="forumcard-video">
+          🖼 {pictureCount === 1 ? 'Picture' : `${pictureCount} pictures`}
+        </span>
+      ) : null}
 
       <div className="forumcard-foot">
         <span className="forumcard-comments">

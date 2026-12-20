@@ -6,7 +6,10 @@ import {
   FEED_MAX_CHARS,
   FEED_YOUTUBE_SURCHARGE_XEC,
   FEED_X_EMBED_SURCHARGE_XEC,
+  FEED_IMAGE_SURCHARGE_XEC,
 } from '@/lib/feedPricing'
+import { withImageMarkers, FEED_IMAGE_MAX } from '@/lib/feedImages'
+import { useComposerImages } from '@/components/feed/useComposerImages'
 import { normalizePoll } from '@/lib/feedPoll'
 import QuotedEmbed from '@/components/feed/QuotedEmbed'
 import EmojiPicker from '@/components/EmojiPicker'
@@ -119,6 +122,10 @@ export default function ComposeBox({
   const [notice, setNotice] = useState('')
   const [txidInput, setTxidInput] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  // Attached pictures (uploaded + safety-checked as they're picked). A refused or
+  // failed one drops out of the row and its reason shows in the notice line.
+  const images = useComposerImages({ onError: setNotice })
+  const fileInputRef = useRef(null)
   // Synchronous re-entrancy lock. `submitting` is React state — it flips a render
   // later, so a fast double-tap (or Enter+click) can fire startPayment TWICE
   // before the button disables, and the pocket's serialize mutex then builds the
@@ -148,7 +155,11 @@ export default function ComposeBox({
   // as non-empty. The live textarea keeps the raw value — only the OUTGOING content
   // is trimmed.
   const bodyClean = content.trim()
-  const outgoingContent = withTitle ? combineForumContent(titleClean, bodyClean) : bodyClean
+  // Pictures ride as [image:<hash>] markers after the text (lib/feedImages), so
+  // they're priced, hashed on chain and stored with it. Not on a poll.
+  const pollOn = action === 'post' && !withTitle && pollMode
+  const bodyWithImages = withImageMarkers(bodyClean, pollOn ? [] : images.readyHashes)
+  const outgoingContent = withTitle ? combineForumContent(titleClean, bodyWithImages) : bodyWithImages
 
   // Polls are top-level posts only. Need 2+ non-empty options to be valid.
   const pollAllowed = action === 'post' && !withTitle
@@ -166,7 +177,8 @@ export default function ComposeBox({
   const overCap = chars > FEED_MAX_CHARS
   const titleValid = !withTitle || titleClean.length > 0
   const pollValid = !pollActive || pollCleanOptions.length >= 2
-  const canSubmit = priced.ok && pollValid && titleValid && !submitting
+  // Wait for every picked picture to finish uploading before paying.
+  const canSubmit = priced.ok && pollValid && titleValid && !submitting && !images.uploading
   // The Pay control starts as a plain icon-only square; once the post is actually
   // submittable it lights up, widens, and reveals the amount. Gating on canSubmit
   // (not just "has any text") avoids the confusing state where it shows "Pay N
@@ -354,6 +366,7 @@ export default function ComposeBox({
       )
       setContent('')
       setTitle('')
+      images.clear()
       setPollMode(false)
       setPollOptions(['', ''])
       setPollEligibility('account')
@@ -363,7 +376,8 @@ export default function ComposeBox({
         window.dispatchEvent(new CustomEvent('sessionChanged'))
       }
     },
-    [action, quotedPost, onPosted, resetToCompose],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- images.clear is stable
+    [action, quotedPost, onPosted, resetToCompose, images.clear],
   )
 
   const startPayment = useCallback(async () => {
@@ -439,7 +453,8 @@ export default function ComposeBox({
         title: withTitle ? titleClean : null,
         // Show the same trimmed body that gets stored, so the optimistic row
         // matches the post after it reloads (no trailing blank lines flashing).
-        content: bodyClean,
+        // Pictures included — they show the moment the post does.
+        content: bodyWithImages,
         content_hash: null,
         author_account_id: snap.accountId ?? null,
         author_identity: snap.identity ?? null,
@@ -547,7 +562,7 @@ export default function ComposeBox({
     } finally {
       setSubmitting(false)
     }
-  }, [content, bodyClean, outgoingContent, titleClean, withTitle, action, parentTxid, quotedTxid, forumId, quotedPost, priced.ok, priced.costXec, pollActive, pollEligibility, pollOptions, pollValid, resetToCompose, allowOptimistic, handlePosted])
+  }, [content, bodyClean, bodyWithImages, outgoingContent, titleClean, withTitle, action, parentTxid, quotedTxid, forumId, quotedPost, priced.ok, priced.costXec, pollActive, pollEligibility, pollOptions, pollValid, resetToCompose, allowOptimistic, handlePosted])
 
   // Poll for the on-chain payment while paying (Cashtab + non-optimistic pocket;
   // the optimistic path hands recording to confirmFeedPostInBackground instead).
@@ -774,6 +789,25 @@ export default function ComposeBox({
           </ul>
         ) : null}
       </div>
+      {images.items.length > 0 && !pollOn ? (
+        <div className="composeimgs">
+          {images.items.map((it) => (
+            <div key={it.id} className={`composeimg${it.status === 'uploading' ? ' busy' : ''}`}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={it.previewUrl} alt="" />
+              {it.status === 'uploading' ? <span className="composeimg-state">checking…</span> : null}
+              <button
+                type="button"
+                className="composeimg-x"
+                onClick={() => images.remove(it.id)}
+                aria-label="Remove picture"
+              >
+                ×
+              </button>
+            </div>
+          ))}
+        </div>
+      ) : null}
       {isQuote ? <QuotedEmbed post={quotedPost} interactive={false} /> : null}
 
       {pollActive ? (
@@ -831,7 +865,38 @@ export default function ComposeBox({
       <div className="composebar">
         <div className="barleft">
           <EmojiPicker onPick={insertEmoji} />
-          {pollAllowed ? (
+          {!pollActive ? (
+            <>
+              <button
+                type="button"
+                className="polltoggle"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={images.full}
+                title={
+                  images.full
+                    ? `Up to ${FEED_IMAGE_MAX} pictures`
+                    : `Add pictures (up to ${FEED_IMAGE_MAX}, +${FEED_IMAGE_SURCHARGE_XEC.toLocaleString()} XEC each)`
+                }
+                aria-label="Add pictures"
+              >
+                🖼
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                multiple
+                hidden
+                onChange={(e) => {
+                  setNotice('')
+                  images.addFiles(e.target.files)
+                  // Let the same file be picked again after removing it.
+                  e.target.value = ''
+                }}
+              />
+            </>
+          ) : null}
+          {pollAllowed && images.items.length === 0 ? (
             <button
               type="button"
               className={`polltoggle${pollActive ? ' on' : ''}`}
@@ -848,6 +913,14 @@ export default function ComposeBox({
               title={`Posting a YouTube embed adds a flat ${FEED_YOUTUBE_SURCHARGE_XEC.toLocaleString()} XEC fee`}
             >
               🎬 +{FEED_YOUTUBE_SURCHARGE_XEC.toLocaleString()}
+            </span>
+          ) : null}
+          {priced.ok && priced.images > 0 ? (
+            <span
+              className="count-yt"
+              title={`Each picture adds ${FEED_IMAGE_SURCHARGE_XEC.toLocaleString()} XEC`}
+            >
+              🖼 +{(priced.images * FEED_IMAGE_SURCHARGE_XEC).toLocaleString()}
             </span>
           ) : null}
           {priced.xEmbed ? (

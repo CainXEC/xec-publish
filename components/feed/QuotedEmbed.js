@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation'
 import HandleCardImage from '@/components/HandleCardImage'
 import { isSelectingWithin, wasDrag } from '@/lib/selectionGuard'
 import { labelEgiftLinks } from '@/lib/egiftLinks'
+import FeedImages from '@/components/feed/FeedImages'
+import { imageHashesForPost, stripImageMarkers } from '@/lib/feedImages'
 
 function truncateAddress(addr) {
   const t = String(addr ?? '').trim()
@@ -46,7 +48,8 @@ export default function QuotedEmbed({ post, interactive = true, onOpenThread = n
     return <div className="quoted quoted-gone">Quoted post unavailable.</div>
   }
 
-  const body = labelEgiftLinks(post.content)
+  // The quoted post's pictures show (smaller) under its text, not as markers.
+  const body = stripImageMarkers(labelEgiftLinks(post.content))
   const shown =
     body.length > QUOTE_CLAMP_CHARS ? `${body.slice(0, QUOTE_CLAMP_CHARS).trimEnd()}…` : body
 
@@ -92,6 +95,7 @@ export default function QuotedEmbed({ post, interactive = true, onOpenThread = n
           {post.deleted ? <span className="tombstone">This post was deleted.</span> : shown}
         </p>
       ) : null}
+      <FeedImages hashes={imageHashesForPost(post)} compact />
       {/* Quoting a mint announcement is the buyer's "that's me!" moment — the
           card art shows here (and on the thread page) even though timeline
           rows render announcements as compact text. */}

@@ -5,9 +5,11 @@ import {
   COMMENT_MAX_CHARS,
   FEED_YOUTUBE_SURCHARGE_XEC,
   FEED_X_EMBED_SURCHARGE_XEC,
+  FEED_IMAGE_SURCHARGE_XEC,
   countChars,
   priceFeedPost,
 } from '@/lib/feedPricing'
+import { withImageMarkers } from '@/lib/feedImages'
 
 describe('countChars', () => {
   it('counts by Unicode code point, not UTF-16 units', () => {
@@ -32,12 +34,12 @@ describe('priceFeedPost', () => {
   })
 
   it('charges the 100 XEC floor for short posts', () => {
-    expect(priceFeedPost('hi')).toEqual({ ok: true, chars: 2, pollChars: 0, costXec: FEED_MIN_XEC, youtube: false, xEmbed: false })
+    expect(priceFeedPost('hi')).toEqual({ ok: true, chars: 2, pollChars: 0, costXec: FEED_MIN_XEC, youtube: false, xEmbed: false, images: 0 })
   })
 
   it('charges 1 XEC per character above the floor', () => {
     const content = 'x'.repeat(150)
-    expect(priceFeedPost(content)).toEqual({ ok: true, chars: 150, pollChars: 0, costXec: 150, youtube: false, xEmbed: false })
+    expect(priceFeedPost(content)).toEqual({ ok: true, chars: 150, pollChars: 0, costXec: 150, youtube: false, xEmbed: false, images: 0 })
   })
 
   it('accepts a post exactly at the cap', () => {
@@ -49,6 +51,7 @@ describe('priceFeedPost', () => {
       costXec: FEED_MAX_CHARS,
       youtube: false,
       xEmbed: false,
+      images: 0,
     })
   })
 
@@ -163,5 +166,65 @@ describe('priceFeedPost — X post embed surcharge', () => {
     expect(r.youtube).toBe(true)
     expect(r.xEmbed).toBe(true)
     expect(r.costXec).toBe(FEED_MIN_XEC + FEED_YOUTUBE_SURCHARGE_XEC + FEED_X_EMBED_SURCHARGE_XEC)
+  })
+})
+
+describe('priceFeedPost — pictures', () => {
+  const A = 'a'.repeat(64)
+  const B = 'b'.repeat(64)
+  const words = 'x'.repeat(250)
+
+  it('bills only the written words, plus 1,000 XEC per picture', () => {
+    for (const action of ['post', 'quote', 'reply', 1, 2, 3]) {
+      const one = priceFeedPost(withImageMarkers(words, [A]), { action })
+      expect(one.ok).toBe(true)
+      expect(one.chars).toBe(250)
+      expect(one.images).toBe(1)
+      expect(one.costXec).toBe(250 + 1000)
+      const two = priceFeedPost(withImageMarkers(words, [A, B]), { action })
+      expect(two.images).toBe(2)
+      expect(two.costXec).toBe(250 + 2000)
+    }
+  })
+
+  it('4 pictures cost 4,000 XEC on top of the words', () => {
+    const four = ['1', '2', '3', '4'].map((c) => c.repeat(64))
+    const r = priceFeedPost(withImageMarkers(words, four), { action: 'post' })
+    expect(r.images).toBe(4)
+    expect(r.costXec).toBe(250 + 4 * FEED_IMAGE_SURCHARGE_XEC)
+    expect(4 * FEED_IMAGE_SURCHARGE_XEC).toBe(4000)
+  })
+
+  it('the same picture 4 times shows 4 times and pays 4,000 XEC', () => {
+    const r = priceFeedPost(withImageMarkers(words, [A, A, A, A]), { action: 'post' })
+    expect(r.ok).toBe(true)
+    expect(r.images).toBe(4)
+    expect(r.costXec).toBe(250 + 4000)
+  })
+
+  it('a picture-only post pays the minimum plus the fee', () => {
+    const r = priceFeedPost(withImageMarkers('', [A]), { action: 'post' })
+    expect(r.ok).toBe(true)
+    expect(r.chars).toBe(0)
+    expect(r.costXec).toBe(FEED_MIN_XEC + FEED_IMAGE_SURCHARGE_XEC)
+  })
+
+  it('refuses more than 4 pictures', () => {
+    const many = withImageMarkers('hi', ['1', '2', '3', '4', '5'].map((c) => c.repeat(64)))
+    const r = priceFeedPost(many, { action: 'post' })
+    expect(r.ok).toBe(false)
+  })
+
+  it('no picture fee on an article comment (pictures never show there)', () => {
+    const r = priceFeedPost(withImageMarkers('hi', [A]))
+    expect(r.ok).toBe(true)
+    expect(r.images).toBe(0)
+    expect(r.costXec).toBe(FEED_MIN_XEC)
+  })
+
+  it('posts without pictures are priced exactly as before', () => {
+    const r = priceFeedPost(words, { action: 'post' })
+    expect(r.images).toBe(0)
+    expect(r.costXec).toBe(250)
   })
 })
