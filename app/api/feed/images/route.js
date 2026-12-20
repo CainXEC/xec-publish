@@ -4,7 +4,6 @@ export const maxDuration = 60
 
 import { createHash } from 'node:crypto'
 import { NextResponse } from 'next/server'
-import sharp from 'sharp'
 import { adminDb } from '@/lib/db'
 import { getAuthedAccount } from '@/lib/authHelpers'
 import { rateLimit } from '@/lib/rateLimit'
@@ -43,6 +42,34 @@ function fail(status, error) {
   return NextResponse.json({ ok: false, error }, { status })
 }
 
+// sharp is loaded on first use, not at import time: if its image engine ever
+// fails to load on the server, only picture uploads fail (with a clear message)
+// instead of the whole route erroring. A failed load is retried next request.
+let sharpLoading
+function loadSharp() {
+  sharpLoading ??= import('sharp').then(
+    (m) => m.default,
+    (err) => {
+      sharpLoading = undefined
+      throw err
+    },
+  )
+  return sharpLoading
+}
+
+const ENGINE_DOWN = 'Pictures can’t be processed right now. Try again later.'
+
+// GET = health check: is picture processing available on this server?
+export async function GET() {
+  try {
+    await loadSharp()
+    return NextResponse.json({ ok: true })
+  } catch (err) {
+    console.error('[feed-images] sharp failed to load', err)
+    return fail(503, ENGINE_DOWN)
+  }
+}
+
 export async function POST(request) {
   const acct = await getAuthedAccount().catch(() => null)
   if (!acct?.accountId) return fail(401, 'Log in to add pictures.')
@@ -61,6 +88,14 @@ export async function POST(request) {
   }
   if (input.length === 0) return fail(400, 'No picture received.')
   if (input.length > MAX_UPLOAD_BYTES) return fail(413, 'That picture is too big (4 MB max).')
+
+  let sharp
+  try {
+    sharp = await loadSharp()
+  } catch (err) {
+    console.error('[feed-images] sharp failed to load', err)
+    return fail(503, ENGINE_DOWN)
+  }
 
   // ---- 2. clean ------------------------------------------------------------
   let cleaned

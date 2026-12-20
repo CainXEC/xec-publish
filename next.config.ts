@@ -41,6 +41,11 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ['jsdom', '@resvg/resvg-js'],
   outputFileTracingIncludes: {
     '/api/**': ['./assets/fonts/**'],
+    // sharp's image engine (libvips) is a shared library that sharp's native
+    // binary loads on its own, so the file tracer never sees it — without this
+    // the picture-upload route can't start on Vercel. The glob picks up
+    // whichever platform's build npm installed (linux-x64 on Vercel).
+    '/api/feed/images': ['./node_modules/@img/sharp-libvips-*/lib/**/*'],
   },
   async headers() {
     return [
