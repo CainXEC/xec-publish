@@ -74,8 +74,7 @@ export default function InAppBrowserNotice({ info, url }) {
       <style>{CSS}</style>
       <p className="inapp-head">You’re in {where}</p>
       <p className="inapp-p">
-        A wallet made here stays stuck {stuck}. Open this page in your regular browser by copying
-        the link.
+        A wallet made here stays stuck {stuck}. Open in your regular browser by copying the link.
       </p>
       <button type="button" className="inapp-btn" onClick={onCopy}>
         {state === 'copied' ? 'Link copied ✓' : 'Copy link'}
