@@ -74,9 +74,8 @@ export default function InAppBrowserNotice({ info, url }) {
       <style>{CSS}</style>
       <p className="inapp-head">You’re in {where}</p>
       <p className="inapp-p">
-        Logging in usually doesn’t work in here, and a wallet made here stays stuck {stuck}. Open this
-        page in {info.browser} first: copy the link and paste it into {info.browser}, or use
-        the share or ⋯ button and choose “Open in {info.browser}”.
+        A wallet made here stays stuck {stuck}. Open this page in your regular browser by copying
+        the link.
       </p>
       <button type="button" className="inapp-btn" onClick={onCopy}>
         {state === 'copied' ? 'Link copied ✓' : 'Copy link'}
