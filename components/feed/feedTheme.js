@@ -2071,6 +2071,11 @@ html:not(.dark) .pow-feed .np-entry{border-bottom-color:var(--line);}
      the post's own padding-top above is what sets the ~12px gap to the byline. */
   .pow-feed .threadhead-back{ margin-left:-4px; margin-bottom:0; }
   .pow-feed .threadhead-back.hr-back{ padding-top:3px; padding-bottom:3px; }
+  /* Logged out, the onboarding strip sits right above the back button and has
+     no bottom margin on a phone (tuned for the home feed's tabs), so the two
+     were touching. Same 12px as the gaps above the strip and below the button. */
+  .pow-feed .onboard-strip + .threadhead-back,
+  .pow-feed .onboard-strip + .forumhead-back{ margin-top:12px; }
 
   /* "N REPLIES" had more air above and below it than the tighter thread page
      around it now calls for. */

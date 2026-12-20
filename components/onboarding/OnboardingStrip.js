@@ -43,8 +43,11 @@ const STRIP_CSS = `
    padding below the banner. So equal MARGINS read lopsided (tight above, loose
    below). Put the gap above the banner and none below; the tabs' padding is the
    matching gap, so it sits evenly between the header and the Feed/Forums labels. */
+/* Sideways, the strip sits in the column's 20px inset, but on a phone the posts
+   below it (handles, text, pictures, the thread page's "← Feed") all line up at
+   16px from the edge — so pull the strip out 4px each side to share that edge. */
 @media (max-width: 1099px) {
-  .onboard-strip { margin: 12px 0 0; }
+  .onboard-strip { margin: 12px -4px 0; }
 }
 .onboard-strip-text { font-size: 13.5px; line-height: 1.4; color: var(--text, #fff); }
 /* Rectangular, neon-outlined — matches the site's newposts / forum buttons. */
