@@ -19,6 +19,8 @@ import {
   type CashtabGesture,
 } from "@/lib/ecash/cashtabPay";
 import { takeLoginLaunch, takeLoginReturnWindow, handBackPaymentWindow } from "@/lib/ecash/loginLaunch";
+import { isInAppBrowser } from "@/lib/onboardingBreakout";
+import InAppBrowserNotice, { useInAppBrowser } from "@/components/onboarding/InAppBrowserNotice";
 
 type Started = {
   ok: true;
@@ -34,6 +36,10 @@ export default function WalletLogin({ redirectTo = "/" }: { redirectTo?: string 
   const [started, setStarted] = useState<Started | null>(null);
   const [notice, setNotice] = useState("");
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
+  // Inside another app's built-in browser (the X app, …): Cashtab can't be
+  // auto-opened there (it'd be a blank window), so we say how to continue in
+  // Safari/Chrome and leave opening Cashtab to an explicit tap.
+  const inApp = useInAppBrowser();
   const [showQr, setShowQr] = useState(false);
   const startedOnceRef = useRef(false);
   const cashtabOpenedRef = useRef(false);
@@ -128,7 +134,7 @@ export default function WalletLogin({ redirectTo = "/" }: { redirectTo?: string 
   // pre-filled. If the browser blocks the auto-open, the waiting screen's
   // "Cashtab didn't open?" line (reopen / QR) is the manual fallback.
   useEffect(() => {
-    if (phase === "proving" && started && !cashtabOpenedRef.current) {
+    if (phase === "proving" && started && !cashtabOpenedRef.current && !isInAppBrowser()) {
       openCashtab();
     }
   }, [phase, started, openCashtab]);
@@ -214,8 +220,12 @@ export default function WalletLogin({ redirectTo = "/" }: { redirectTo?: string 
       <h1 className="title">Log in</h1>
       <p className="sub">No email, no password. Prove your wallet is yours — send a tiny login payment from Cashtab, and you’re in.</p>
 
+      {inApp && phase !== "done" && (
+        <InAppBrowserNotice info={inApp} url={() => window.location.href} />
+      )}
+
       {phase === "starting" && (
-        <p className="poll">Opening Cashtab…</p>
+        <p className="poll">{inApp ? "Getting your login ready…" : "Opening Cashtab…"}</p>
       )}
 
       {phase === "retry" && (
@@ -234,8 +244,8 @@ export default function WalletLogin({ redirectTo = "/" }: { redirectTo?: string 
           {/* The fallback, kept to one quiet line so the happy path stays clean.
               No copy-address: a hand-typed send can't carry the login tag. */}
           <p className="fallback">
-            Cashtab didn’t open?{" "}
-            <button type="button" className="linkbtn" onClick={reopenCashtab}>Open it</button>
+            {inApp ? "Want to try in here anyway?" : "Cashtab didn’t open?"}{" "}
+            <button type="button" className="linkbtn" onClick={reopenCashtab}>{inApp ? "Open Cashtab" : "Open it"}</button>
             {" · "}
             <button type="button" className="linkbtn" aria-expanded={showQr} onClick={() => setShowQr((v) => !v)}>
               {showQr ? "Hide QR code" : "Scan a QR code"}

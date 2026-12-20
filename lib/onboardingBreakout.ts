@@ -9,8 +9,10 @@
 //  page off to the real Chrome app via an `intent://` URL — landing the visitor
 //  in a normal browser session with the onboarding modal already open.
 //
-//  iOS is deliberately untouched: an iOS WebView has no equivalent, reliable way
-//  to force Safari, so there we keep the in-place modal (see the callers).
+//  iOS has no equivalent, reliable way to force Safari, so there we keep the
+//  in-place modal — but detect the in-app browser (isIOSInAppBrowser) so login
+//  skips its pre-opened tab (a white page in there) and the visitor is told to
+//  open the page in Safari, with a copy-link button (InAppBrowserNotice).
 // =============================================================================
 
 // The query flag that tells a freshly loaded page to pop the onboarding modal
@@ -35,8 +37,83 @@ export function isAndroidInAppBrowser(): boolean {
   return /(FBAN|FBAV|FB_IAB|Instagram|Line\/|Snapchat|Pinterest|Twitter)/i.test(ua)
 }
 
+// App WebViews that name themselves in the user agent. iOS in-app browsers also
+// give themselves away by DROPPING the "Safari/" token every real iOS browser
+// keeps (Safari, Chrome, Firefox, Edge, DuckDuckGo…) — see isIOSInAppBrowser.
+const IN_APP_TOKENS =
+  /(Twitter|FBAN|FBAV|FB_IAB|Instagram|LinkedInApp|Barcelona|Line\/|Snapchat|Pinterest|musical_ly|BytedanceWebview|TikTok)/i
+
+function isStandaloneWebApp(): boolean {
+  if (typeof window === 'undefined') return false
+  const nav = window.navigator as Navigator & { standalone?: boolean }
+  if (nav.standalone === true) return true
+  return typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches
+}
+
+/**
+ * True for an iPhone/iPad page running inside ANOTHER app's built-in browser
+ * (the X app, Instagram, Facebook, …) — a bare WKWebView. There the Login tap's
+ * pre-opened blank tab is never pointed at Cashtab (the host app doesn't hand
+ * the new window back to the page), so the visitor is left on a WHITE page, and
+ * any wallet made in there is stuck inside that app. Real iOS browsers and
+ * home-screen web apps never match. Arguments exist for tests.
+ */
+export function isIOSInAppBrowser(
+  ua: string = typeof navigator !== 'undefined' ? navigator.userAgent || '' : '',
+  { standalone, touchPoints }: { standalone?: boolean; touchPoints?: number } = {},
+): boolean {
+  const points = touchPoints ?? (typeof navigator !== 'undefined' ? navigator.maxTouchPoints || 0 : 0)
+  // iPadOS asks for desktop pages with a Mac user agent; a touch screen gives it away.
+  const isIOS = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && points > 1)
+  if (!isIOS) return false
+  if (standalone ?? isStandaloneWebApp()) return false
+  if (IN_APP_TOKENS.test(ua)) return true
+  return !/Safari\//.test(ua)
+}
+
+/** Any app's built-in browser, on either phone platform. */
+export function isInAppBrowser(): boolean {
+  return isAndroidInAppBrowser() || isIOSInAppBrowser()
+}
+
+export type InAppBrowserInfo = {
+  /** The host app's name when its user agent says it ("X"), else null. */
+  host: string | null
+  /** The real browser to send people to: "Safari" on iOS, "Chrome" on Android. */
+  browser: 'Safari' | 'Chrome'
+}
+
+/** The host app's display name from a user agent, or null if it doesn't say. */
+export function inAppHostName(ua: string): string | null {
+  if (/Twitter/i.test(ua)) return 'X'
+  if (/Instagram/i.test(ua)) return 'Instagram'
+  if (/Barcelona/i.test(ua)) return 'Threads'
+  if (/FBAN|FBAV|FB_IAB/i.test(ua)) return 'Facebook'
+  if (/LinkedInApp/i.test(ua)) return 'LinkedIn'
+  if (/Snapchat/i.test(ua)) return 'Snapchat'
+  if (/musical_ly|BytedanceWebview|TikTok/i.test(ua)) return 'TikTok'
+  if (/Line\//.test(ua)) return 'LINE'
+  if (/Pinterest/i.test(ua)) return 'Pinterest'
+  return null
+}
+
+let cachedInfo: InAppBrowserInfo | null | undefined
+/** Details for the "open this in Safari" notice, or null in a real browser. */
+export function inAppBrowserInfo(): InAppBrowserInfo | null {
+  if (typeof navigator === 'undefined') return null
+  if (cachedInfo === undefined) {
+    const ua = navigator.userAgent || ''
+    cachedInfo = isIOSInAppBrowser()
+      ? { host: inAppHostName(ua), browser: 'Safari' }
+      : isAndroidInAppBrowser()
+        ? { host: inAppHostName(ua), browser: 'Chrome' }
+        : null
+  }
+  return cachedInfo
+}
+
 /** The current URL, flagged so the target page auto-opens onboarding on load. */
-function onboardingTargetUrl(): string {
+export function onboardingTargetUrl(): string {
   const target = new URL(window.location.href)
   // Drop any existing hash — the intent URL uses its own "#Intent" fragment, and
   // a page hash here would collide with it.

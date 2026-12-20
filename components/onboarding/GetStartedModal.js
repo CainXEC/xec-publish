@@ -8,7 +8,9 @@ import {
   AUTO_OPEN_PARAM,
   isAndroidInAppBrowser,
   breakOutToChrome,
+  onboardingTargetUrl,
 } from '@/lib/onboardingBreakout'
+import InAppBrowserNotice, { useInAppBrowser } from '@/components/onboarding/InAppBrowserNotice'
 
 // The free Cashtab WEB wallet (no extension, no app) — new wallets can claim
 // 42 XEC free, enough to cover the 6-XEC login challenge.
@@ -65,6 +67,10 @@ export function GetStartedModal({ open, onClose, offer: offerProp = null }) {
     }
   }, [open, offerProp])
   const offer = offerProp ?? fetchedOffer
+  // Inside X's (or another app's) built-in browser: say so up front, before a
+  // wallet gets made in there, with a link to carry over to Safari/Chrome — it
+  // lands with these steps already open (onboardingTargetUrl's ?getstarted=1).
+  const inApp = useInAppBrowser()
   // The Cashtab tab this modal's "Get Cashtab" step opened. We can't close or
   // focus it on iOS, but we CAN navigate it — so login redirects it to POW once
   // logged in, and the self-closing payment tab lands on POW, not on Cashtab.
@@ -113,6 +119,7 @@ export function GetStartedModal({ open, onClose, offer: offerProp = null }) {
       <div className="ob-modal" onClick={(e) => e.stopPropagation()}>
         <button type="button" className="ob-x" onClick={onClose} aria-label="Close">×</button>
         <h2 className="ob-title">Get started free</h2>
+        {inApp ? <InAppBrowserNotice info={inApp} url={onboardingTargetUrl} /> : null}
 
         <ol className="ob-steps">
           <li className="ob-step">

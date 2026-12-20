@@ -17,6 +17,7 @@
 // =============================================================================
 
 import { beginCashtabPayment, abortCashtabPayment, type CashtabGesture } from './cashtabPay'
+import { isInAppBrowser } from '@/lib/onboardingBreakout'
 
 let pending: CashtabGesture | null = null
 
@@ -35,6 +36,12 @@ export function armLoginLaunch(): void {
   // Drop a stale arm (e.g. a previous Login tap that never reached /login) so we
   // never leak more than one blank tab.
   if (pending) abortCashtabPayment(pending)
+  pending = null
+  // Inside another app's built-in browser (the X app, Instagram, …) the host
+  // shows the blank tab but never lets us point it at Cashtab: the visitor is
+  // left staring at a white page. Open nothing there — /login explains how to
+  // continue in Safari/Chrome and offers its own tap-to-open button instead.
+  if (isInAppBrowser()) return
   pending = beginCashtabPayment()
 }
 
