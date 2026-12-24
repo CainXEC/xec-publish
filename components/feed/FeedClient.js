@@ -594,13 +594,20 @@ export default function FeedClient({
 
       <FeedTopbar signedIn={signedIn} isAuthor={isAuthor} liveRail />
 
-      {/* Desktop shell: one grid — the feed first and widest, a slim front page
-          beside it. The top bar's live pill opens the activity rail as a third
-          column (lib/liveRail.js); below 1280px there's only room for two, so
-          it takes the front page's place. Hidden rails aren't grid items, so
+      {/* Desktop shell: one grid — a slim front page on the left and the feed,
+          much the wider, beside it. The top bar's live pill opens the activity
+          rail on the right (lib/liveRail.js); below 1280px there's only room
+          for two columns, so the front page makes way for it. Hidden rails aren't grid items, so
           each tier lays out cleanly; below 1100px this wrapper is a plain
           block and phones render exactly as before. */}
       <div className="feed-cols">
+      <aside className="feed-paper" aria-label="The front page — long-form writing">
+        <ArticleRail
+          closedMinWidth={DESKTOP_MIN}
+          currentSlug={pane?.kind === 'article' ? pane.slug : null}
+          onOpenStory={openStory}
+        />
+      </aside>
       <main className="wrap feed-main">
         {pane?.kind === 'article' ? (
           <HomeReader key={pane.slug} slug={pane.slug} onClose={closeReader} />
@@ -732,13 +739,6 @@ export default function FeedClient({
         )}
         </div>
       </main>
-      <aside className="feed-paper" aria-label="The front page — long-form writing">
-        <ArticleRail
-          closedMinWidth={DESKTOP_MIN}
-          currentSlug={pane?.kind === 'article' ? pane.slug : null}
-          onOpenStory={openStory}
-        />
-      </aside>
 
       <aside className="feed-rail" id="live-rail" aria-label="Live on-chain activity">
         <ActivityRail

@@ -1533,23 +1533,25 @@ html:not(.dark) .pow-feed .topbar{background:rgba(246,244,237,.85);}
   .pow-feed .feed-left{display:block;position:sticky;top:76px;align-self:start;
     max-height:calc(100dvh - 96px);overflow-y:auto;}
 }
-/* Home, thread and forum pages (.live-shell): THE FEED LEADS. It's the first
-   and widest column, held at 720 so a line of text stays comfortable to read,
-   with a slim front page (.feed-paper) beside it: 720+18+340+40 = 1118. The top
-   bar matches, so its outer edges line up with the columns'.
+/* Home, thread and forum pages (.live-shell): a slim front page (.feed-paper)
+   on the left, and the feed, much the wider, beside it. The feed is held at 720
+   so a line of text stays comfortable to read: 340+18+720+40 = 1118. The top bar
+   matches, so its outer edges line up with the columns'.
    Live rail OPEN (the top bar's pill — lib/liveRail.js): below ${WIDE_RAIL_MIN} there's
-   only room for two columns, so it takes the front page's place and nothing
-   else moves. From ${WIDE_RAIL_MIN} it joins as a third column on the far right, both
-   side columns narrow a little, and the shell widens to 1346 so the feed keeps
-   nearly all its width (~690).
+   only room for two columns, so the front page makes way and the rail sits to the
+   right of the feed. From ${WIDE_RAIL_MIN} all three fit — front page, feed, rail — with
+   both side columns a little narrower and the shell widened to 1346, so the feed
+   keeps nearly all its width (~690).
    A profile's rails and the article editor's preview share .has-rail but keep
    their own three-column layout above. */
 @media (min-width:1100px){
   .pow-feed.has-rail.live-shell .topbar{max-width:1118px;}
-  .pow-feed.has-rail.live-shell .feed-cols{grid-template-columns:minmax(0,720px) 340px;
+  .pow-feed.has-rail.live-shell .feed-cols{grid-template-columns:340px minmax(0,720px);
     gap:18px;padding:0 20px;}
   .pow-feed.live-shell .feed-paper{display:block;position:sticky;top:76px;align-self:start;
     max-height:calc(100dvh - 96px);overflow-y:auto;}
+  html[data-live-rail="open"] .pow-feed.has-rail.live-shell .feed-cols{
+    grid-template-columns:minmax(0,720px) 340px;}
   html[data-live-rail="open"] .pow-feed.live-shell .feed-paper{display:none;}
   html:not([data-live-rail="open"]) .pow-feed.live-shell .feed-rail,
   html:not([data-live-rail="open"]) .pow-feed.live-shell .feed-topstories{display:none;}
@@ -1557,7 +1559,7 @@ html:not(.dark) .pow-feed .topbar{background:rgba(246,244,237,.85);}
 @media (min-width:${WIDE_RAIL_MIN}px){
   html[data-live-rail="open"] .pow-feed.has-rail.live-shell .topbar{max-width:1346px;}
   html[data-live-rail="open"] .pow-feed.has-rail.live-shell .feed-cols{
-    grid-template-columns:minmax(0,1fr) repeat(2,clamp(264px,21vw,290px));
+    grid-template-columns:clamp(264px,21vw,290px) minmax(0,1fr) clamp(264px,21vw,290px);
     max-width:1346px;margin:0 auto;}
   html[data-live-rail="open"] .pow-feed.live-shell .feed-paper{display:block;}
 }

@@ -876,12 +876,17 @@ export default function PostPageClient({
         <FeedTopbar signedIn={me?.accountId != null} isAuthor={me?.authorId != null} liveRail />
       </div>
 
-      {/* Desktop: the story keeps the shell — story first, the front page
-          beside it (current story highlighted), and the live ticker after that
-          when the top bar's pill has it open. The rails are .pow-feed-scoped cards, so each rides in its own
+      {/* Desktop: the story keeps the shell — a slim front page on the left
+          (current story highlighted), and the live ticker on the right when the
+          top bar's pill has it open. The rails are .pow-feed-scoped cards, so each rides in its own
           scope host; below the tier widths the asides are display:none and
           the article renders exactly as before. */}
       <div className="art-cols">
+      <aside className="art-paper" aria-label="The front page — long-form writing">
+        <div className="pow-feed railhost">
+          <ArticleRail minWidth={1520} closedMinWidth={DESKTOP_MIN} currentSlug={slug} />
+        </div>
+      </aside>
       <main className="wrap">
         <article className="article">
           <h1 className="arttitle">{tr?.title ?? post.title}</h1>
@@ -1133,11 +1138,6 @@ export default function PostPageClient({
           ) : null}
         </article>
       </main>
-      <aside className="art-paper" aria-label="The front page — long-form writing">
-        <div className="pow-feed railhost">
-          <ArticleRail minWidth={1520} closedMinWidth={DESKTOP_MIN} currentSlug={slug} />
-        </div>
-      </aside>
 
       <aside className="art-right" id="live-rail" aria-label="Live on-chain activity">
         <div className="pow-feed railhost">

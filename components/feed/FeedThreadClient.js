@@ -784,9 +784,9 @@ export default function FeedThreadClient({
   }
 
   // Desktop shell: the shared-post page is a top entry point for new visitors,
-  // so it wears the same shell as the home feed — the thread first,
-  // a slim front page beside it, and the live activity rail after that when the
-  // top bar's pill has it open. Rails are in navigation mode (no inline panes
+  // so it wears the same shell as the home feed — a slim front page on
+  // the left, the thread beside it, and the live activity rail on the right when
+  // the top bar's pill has it open. Rails are in navigation mode (no inline panes
   // here), and their default breakpoints match the feed shell exactly. Below
   // 1100px the rails aren't grid items and this is the plain single column.
   return (
@@ -796,6 +796,9 @@ export default function FeedThreadClient({
       <FeedTopbar signedIn={viewerAccountId != null} isAuthor={isAuthor} liveRail />
 
       <div className="feed-cols">
+        <aside className="feed-paper" aria-label="The front page — long-form writing">
+          <ArticleRail closedMinWidth={DESKTOP_MIN} />
+        </aside>
         <main className="wrap threadwrap">
           {/* A shared thread link is a top entry point for logged-out visitors
               (from X, etc.) — greet them with the same onboarding strip the home
@@ -805,9 +808,6 @@ export default function FeedThreadClient({
           {viewerAccountId == null ? <OnboardingStrip offer={faucetOffer} /> : null}
           {content}
         </main>
-        <aside className="feed-paper" aria-label="The front page — long-form writing">
-          <ArticleRail closedMinWidth={DESKTOP_MIN} />
-        </aside>
         <aside className="feed-rail" id="live-rail" aria-label="Live on-chain activity">
           <ActivityRail collapsible />
         </aside>
