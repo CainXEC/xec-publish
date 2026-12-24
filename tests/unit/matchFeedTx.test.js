@@ -29,6 +29,40 @@ function tx(commitRaw, outputs) {
 
 const out = (p2, xec) => ({ outputScript: p2.script, sats: xec * 100 })
 
+describe('matchFeedTx — profile pictures', () => {
+  const PICTURE_HASH = 'c'.repeat(64)
+  const expected = {
+    action: FEED_ACTION.PICTURE,
+    parentTxid: null,
+    contentHash: PICTURE_HASH,
+    platformAddress: PLATFORM.address,
+    payoutAddress: null,
+    costXec: 1000,
+  }
+  const paid = (hash, xec, to = PLATFORM) =>
+    tx(encodeFeedOpReturnRaw({ action: FEED_ACTION.PICTURE, contentHash: hash }), [out(to, xec)])
+
+  it('accepts 1,000 XEC to the platform for exactly this picture', () => {
+    expect(matchFeedTx(paid(PICTURE_HASH, 1000), expected)).toMatchObject({
+      payerAddress: PAYER.address,
+      sats: 100_000,
+    })
+  })
+
+  it('rejects too little, the wrong recipient, or another picture', () => {
+    expect(matchFeedTx(paid(PICTURE_HASH, 999), expected)).toBeNull()
+    expect(matchFeedTx(paid(PICTURE_HASH, 1000, AUTHOR), expected)).toBeNull()
+    expect(matchFeedTx(paid('d'.repeat(64), 1000), expected)).toBeNull()
+  })
+
+  it('a feed post committing the same hash can’t be passed off as a picture payment', () => {
+    const post = tx(encodeFeedOpReturnRaw({ action: FEED_ACTION.POST, contentHash: PICTURE_HASH }), [
+      out(PLATFORM, 1000),
+    ])
+    expect(matchFeedTx(post, expected)).toBeNull()
+  })
+})
+
 describe('matchFeedTx — content-bearing actions', () => {
   it('accepts a POST paid 100% to the platform', () => {
     const commit = encodeFeedOpReturnRaw({ action: FEED_ACTION.POST, contentHash: HASH })

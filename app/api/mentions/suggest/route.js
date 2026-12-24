@@ -5,7 +5,7 @@
 //  a strict prefix match (not the fuzzy/substring search the unified search
 //  bar uses), so typing "cai" only ever offers handles that start with "cai".
 //
-//  Public, read-only, public-safe fields only (handle + its display color) —
+//  Public, read-only, public-safe fields only (handle, its display color, its picture) —
 //  no account ids, no addresses.
 // =============================================================================
 
@@ -32,7 +32,7 @@ export async function GET(request) {
   // is already constrained to [A-Za-z0-9_] above (no `%`/`_`/`\` can slip through).
   const { data, error } = await supabase
     .from('accounts')
-    .select('display_handle, handle_color')
+    .select('display_handle, handle_color, avatar_hash')
     .not('display_handle', 'is', null)
     .ilike('display_handle', `${raw}%`)
     .order('display_handle', { ascending: true })
@@ -45,7 +45,7 @@ export async function GET(request) {
 
   const items = (data ?? [])
     .filter((r) => r.display_handle)
-    .map((r) => ({ handle: r.display_handle, color: r.handle_color ?? null }))
+    .map((r) => ({ handle: r.display_handle, color: r.handle_color ?? null, avatar: r.avatar_hash ?? null }))
 
   return NextResponse.json({ ok: true, items })
 }

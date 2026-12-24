@@ -29,7 +29,7 @@ Every action is a single OP_RETURN output. The layout of the output script:
 OP_RETURN                 (0x6a)
 <push 4> 504f5752         LOKAD prefix "POWR"
 OP_0                      protocol version 0 (bare opcode)
-OP_N                      action, bare opcode: OP_1..OP_12 (see table)
+OP_N                      action, bare opcode: OP_1..OP_15 (see table)
 [pushdata(s)]             per-action payload, see table
 ```
 
@@ -49,6 +49,9 @@ Per-action layout:
 | comment | OP_10  | contentHash (32B)   | —                   | Article comment (top-level)      |
 | creply  | OP_11  | targetTxid (32B)    | contentHash (32B)   | Reply to an article comment      |
 | delegate| OP_12  | pubkey (33B)        | —                   | Pocket spending-key endorsement  |
+| tip     | OP_13  | —                   | —                   | Direct tip to an author          |
+| forum   | OP_14  | contentHash (32B)   | —                   | Forum created (sha256 of slug)   |
+| picture | OP_15  | contentHash (32B)   | —                   | Profile picture set              |
 
 Article comments are priced and split like the feed (94% author / 6% platform),
 but pay the ARTICLE author (comment) or the PARENT comment's author (creply).
@@ -63,6 +66,10 @@ Pocket — the site's browser-held spending key. The payer commits the pocket's
 reconstructable from chain alone. Additive to the frozen spec: decoders that
 predate OP_12 return null/unparsed for it, which is harmless (the tx is just a
 send with data).
+
+`picture` (OP_15, ADDITIVE 2026-12) is the fee for setting a profile picture, 100%
+to the platform. Its contentHash is the sha256 of the picture's stored bytes. Same
+rule as the other additive actions: older decoders leave it unparsed.
 
 Notes:
 - `version` and `action` are **bare opcodes** (`OP_0`, `OP_1`..`OP_11`), which

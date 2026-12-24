@@ -73,6 +73,9 @@ export type ResolvedProfile = {
   /** The account's chosen handle color (one of the 5 theme swatches), or null to
    *  use the default neon byline. Only meaningful when a handle is displayed. */
   handleColor: string | null;
+  /** The account's profile picture hash (accounts.avatar_hash), or null. Set only
+   *  when `identity` is a live "@handle" — pictures are for handle owners. */
+  avatar: string | null;
   /** What to render as the identity: "@handle" if held, else the raw address. */
   identity: string;
   tokenId: string | null;
@@ -154,7 +157,7 @@ function embeddedPrimaryAddress(v: unknown): string | null {
 // author row (for the posts/bio). supabase-js can't type-infer a non-literal
 // select string, so results are cast to AccountEmbedRow at the data boundary.
 const ACCOUNT_EMBED_COLUMNS =
-  "id, author_id, display_handle, handle_color, active_handle_token_id, display_handle_checked_at, " +
+  "id, author_id, display_handle, handle_color, avatar_hash, active_handle_token_id, display_handle_checked_at, " +
   "account_addresses(address, is_primary), authors(id, username, bio, xec_address, is_ai)";
 
 type AccountEmbedRow = {
@@ -162,6 +165,7 @@ type AccountEmbedRow = {
   author_id: string | null;
   display_handle: string | null;
   handle_color: string | null;
+  avatar_hash: string | null;
   active_handle_token_id: string | null;
   display_handle_checked_at: string | null;
   account_addresses: { address: string; is_primary: boolean }[] | null;
@@ -454,6 +458,7 @@ async function resolveHandle(handleRaw: string): Promise<ResolvedProfile | null>
       author,
       displayHandle: h.handle,
       handleColor: bound.handle_color ?? null,
+      avatar: bound.avatar_hash ?? null,
       identity: `@${h.handle}`,
       tokenId: h.token_id,
       holderAddress: primaryAddress ? normalizeAddress(primaryAddress) : null,
@@ -501,6 +506,7 @@ async function resolveHandle(handleRaw: string): Promise<ResolvedProfile | null>
         author,
         displayHandle: h.handle, // the clicked handle's card = instant carousel fallback
         handleColor: account.handle_color ?? null,
+        avatar: liveDisplay ? account.avatar_hash ?? null : null,
         identity: liveDisplay ? `@${liveDisplay}` : bare,
         tokenId: h.token_id,
         holderAddress: bare,
@@ -522,6 +528,7 @@ async function resolveHandle(handleRaw: string): Promise<ResolvedProfile | null>
     author,
     displayHandle: h.handle,
     handleColor,
+    avatar: null, // no account displays this handle
     identity: `@${h.handle}`,
     tokenId: h.token_id,
     holderAddress: bare,
@@ -561,6 +568,7 @@ async function resolveAddress(addressRaw: string): Promise<ResolvedProfile | nul
         author,
         displayHandle,
         handleColor: account.handle_color ?? null,
+        avatar: displayHandle ? account.avatar_hash ?? null : null,
         identity: displayHandle ? `@${displayHandle}` : address,
         tokenId: account.active_handle_token_id ?? null,
         holderAddress: address,
@@ -584,6 +592,7 @@ async function resolveAddress(addressRaw: string): Promise<ResolvedProfile | nul
       author: author as Author,
       displayHandle: null,
       handleColor: null,
+      avatar: null,
       identity: address,
       tokenId: null,
       holderAddress: address,

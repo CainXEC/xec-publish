@@ -45,6 +45,7 @@ import { egiftHrefForPost, stripEgiftLink } from '@/lib/egiftLinks'
 import EgiftEmbed from '@/components/feed/EgiftEmbed'
 import { FEED_ACTION } from '@/lib/feedProtocol'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
+import Avatar from '@/components/Avatar'
 import { FEED_CSS } from '@/components/feed/feedTheme'
 
 /** Strip both on-site link kinds (article + feed post) from displayed text — each
@@ -83,7 +84,7 @@ function timeAgo(iso) {
   })
 }
 
-function ThreadByline({ identity, color = null }) {
+function ThreadByline({ identity, color = null, avatar = null }) {
   const id = typeof identity === 'string' ? identity.trim() : ''
   if (id.startsWith('@')) {
     // Carry the holder's chosen handle color (the same `--hc` var FeedPost's
@@ -95,6 +96,7 @@ function ThreadByline({ identity, color = null }) {
         className="byline"
         style={color ? { '--hc': color } : undefined}
       >
+        <Avatar hash={avatar} />
         {id.slice(1)}
       </Link>
     )
@@ -175,6 +177,7 @@ function AncestorNode({ post, top = false, onOpenThread = null }) {
           <ThreadByline
             identity={post.displayIdentity ?? post.author_identity}
             color={post.displayColor}
+            avatar={post.displayAvatar}
           />
           <span aria-hidden className="dot">
             ·
@@ -513,6 +516,7 @@ export default function FeedThreadClient({
                 <ThreadByline
                   identity={post.displayIdentity ?? post.author_identity}
                   color={post.displayColor}
+                  avatar={post.displayAvatar}
                 />
                 <span aria-hidden className="dot">
                   ·

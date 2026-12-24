@@ -10,6 +10,7 @@ import { FEED_CSS } from '@/components/feed/feedTheme'
 import HandleColorPicker from '@/components/dashboard/HandleColorPicker'
 import DashboardHandleCarousel from '@/components/dashboard/DashboardHandleCarousel'
 import ChangeAddressCard from '@/components/dashboard/ChangeAddressCard'
+import ProfilePictureCard from '@/components/dashboard/ProfilePictureCard'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 
 // Unwraps the streamed held-handles promise (React 19 `use`) inside a Suspense
@@ -30,6 +31,7 @@ function blockedLabel(identity) {
 export default function ProfileSettingsForm({
   initialBio,
   initialColor = '',
+  initialAvatar = null,
   handlesPromise,
   handleAddress = null,
   initialActiveTokenId = null,
@@ -214,6 +216,8 @@ export default function ProfileSettingsForm({
             disabled={submitting}
           />
         </Suspense>
+
+        <ProfilePictureCard initialHash={initialAvatar} handle={boundHandle} color={saved.color} />
 
         <form onSubmit={handleSubmit}>
           <HandleColorPicker value={color} onChange={setColor} disabled={submitting} />

@@ -15,6 +15,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { armLoginLaunch } from '@/lib/ecash/loginLaunch'
+import Avatar from '@/components/Avatar'
 
 const HOME = (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -58,6 +59,8 @@ export default function BottomNav() {
   // null = unknown (pre-fetch). Signed-out visitors get a "Login" tab instead
   // of "You"; re-checked on `sessionChanged` (paying doubles as login).
   const [authed, setAuthed] = useState(null)
+  // The signed-in account's profile picture hash — replaces the "You" icon.
+  const [avatar, setAvatar] = useState(null)
   // Hidden while any ComposeBox textarea is focused: this bar is
   // position:fixed/bottom:0 with no awareness of the on-screen keyboard, so
   // once a composer near the bottom of the page gets focus, the bar can end
@@ -170,7 +173,9 @@ export default function BottomNav() {
       fetch('/api/me', { cache: 'no-store' })
         .then((r) => r.json())
         .then((d) => {
-          if (alive) setAuthed(Boolean(d?.authenticated))
+          if (!alive) return
+          setAuthed(Boolean(d?.authenticated))
+          setAvatar(d?.avatar ?? null)
         })
         .catch(() => {})
     }
@@ -209,7 +214,9 @@ export default function BottomNav() {
             // a real new window (see loginLaunch).
             onClick={t.href === '/login' ? () => armLoginLaunch() : undefined}
           >
-            <span className="bn-ic" aria-hidden>{t.icon}</span>
+            <span className="bn-ic" aria-hidden>
+              {t.href === '/dashboard' ? <Avatar hash={avatar} size={23} gap={0} fallback={t.icon} /> : t.icon}
+            </span>
             <span className="bn-l">{t.label}</span>
           </Link>
         )

@@ -5,7 +5,8 @@
 //
 //  Deletes the file from the public `feed-images` bucket (so it stops loading
 //  everywhere — posts show "Picture unavailable") and marks the feed_images row
-//  'removed', which also stops the same picture being uploaded again. The post
+//  'removed', which also stops the same picture being uploaded again. If it was
+//  someone's profile picture, that is cleared too. The post
 //  itself is untouched: its text and on-chain record stay as they were.
 //  Re-checks isAdmin server-side — a server action is a public endpoint, the
 //  page's notFound() gate is not enough.
@@ -32,6 +33,13 @@ export async function removeFeedImage(hash) {
     .update({ status: 'removed', removed_at: new Date().toISOString(), removed_by: acct.accountId })
     .eq('hash', hash)
   if (error) return { error: error.message }
+
+  // Anyone wearing it as a profile picture goes back to none.
+  const { error: avatarErr } = await db
+    .from('accounts')
+    .update({ avatar_hash: null })
+    .eq('avatar_hash', hash)
+  if (avatarErr) return { error: `Deleted, but still set as a profile picture: ${avatarErr.message}` }
 
   revalidatePath('/admin/images')
   return { ok: true }

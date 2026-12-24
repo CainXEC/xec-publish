@@ -15,6 +15,7 @@ import {
 import { broadcastNotificationsRead } from '@/lib/notifSync'
 import { labelEgiftLinks } from '@/lib/egiftLinks'
 import { labelImageMarkers } from '@/lib/feedImages'
+import Avatar from '@/components/Avatar'
 
 // Types that can carry their own full text inline (never grouped — see
 // GROUPABLE_TYPES in lib/notifFormat). A FEED mention shows the post you were
@@ -30,6 +31,7 @@ function ActorName({ n }) {
       className="notifpage-name"
       style={isHandle && n.actor_color ? { '--hc': n.actor_color } : undefined}
     >
+      {isHandle ? <Avatar hash={n.actor_avatar} size={22} gap={6} /> : null}
       {actorLabel(n.actor_identity)}
     </strong>
   )

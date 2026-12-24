@@ -40,12 +40,13 @@ function normalizeAction(action) {
  */
 async function liveDisplayFields(supabase, row) {
   const fallback = row?.payer_address || row?.author_identity || null
-  if (!row?.author_account_id) return { displayIdentity: fallback, displayColor: null }
+  if (!row?.author_account_id) return { displayIdentity: fallback, displayColor: null, displayAvatar: null }
   const map = await displayHandlesByAccountId([row.author_account_id], supabase)
   const entry = map[row.author_account_id]
   return {
     displayIdentity: entry?.handle ? `@${entry.handle}` : fallback,
     displayColor: entry?.color ?? null,
+    displayAvatar: entry?.avatar ?? null,
   }
 }
 

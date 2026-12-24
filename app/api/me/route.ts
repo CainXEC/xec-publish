@@ -25,7 +25,7 @@ export async function GET() {
 
   const { data: account } = await supabase
     .from("accounts")
-    .select("id, author_id, display_handle, handle_color, active_handle_token_id, display_handle_checked_at, pinned_post_txid, account_addresses(address, is_primary)")
+    .select("id, author_id, display_handle, handle_color, avatar_hash, active_handle_token_id, display_handle_checked_at, pinned_post_txid, account_addresses(address, is_primary)")
     .eq("id", claim.accountId)
     .maybeSingle();
 
@@ -98,6 +98,8 @@ export async function GET() {
     address: primaryAddress,
     handle: account.display_handle ?? null,
     handleColor: account.handle_color ?? null,
+    // Profile picture hash — only alongside a live handle, like everywhere else.
+    avatar: account.display_handle ? account.avatar_hash ?? null : null,
     identity: formatIdentity(account.display_handle, primaryAddress),
     // Every wallet linked to this account (primary + old, still-linked-for-
     // recovery addresses) — the Pocket restore flow needs the whole set, not

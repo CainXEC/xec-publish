@@ -147,7 +147,7 @@ export default async function DashboardPage() {
       ? Promise.all([
           supabase
             .from('accounts')
-            .select('id, display_handle, handle_color')
+            .select('id, display_handle, handle_color, avatar_hash')
             .in('id', followAccountIds),
           supabase
             .from('account_addresses')
@@ -174,6 +174,7 @@ export default async function DashboardPage() {
         id: a.id,
         display: handle ? `@${handle}` : bare ? `${bare.slice(0, 10)}…${bare.slice(-4)}` : 'a reader',
         color: handle ? (a.handle_color ?? null) : null,
+        avatar: handle ? (a.avatar_hash ?? null) : null,
         href: handle
           ? `/@${encodeURIComponent(handle)}`
           : bare
@@ -250,6 +251,7 @@ export default async function DashboardPage() {
     <DashboardClient
       identity={identity}
       handleColor={acct.handle ? acct.handleColor : null}
+      avatar={acct.handle ? acct.avatar : null}
       profileHref={profileHref}
       bio={author?.bio ?? ''}
       xecAddress={author?.xec_address ?? ''}

@@ -52,6 +52,7 @@ export async function GET(request) {
           id: bare,
           handle: profile.displayHandle ?? null,
           handleColor: profile.handleColor ?? null,
+          avatar: profile.avatar ?? null,
           identity: profile.identity, // "@handle" if held, else the address
           route: profileRouteFor(bare),
         })
@@ -86,7 +87,11 @@ export async function GET(request) {
   try {
     const [authorMap, accountMap] = await Promise.all([
       displayHandlesByAuthorId(results.articles.map((a) => a.authorId), supabase),
-      displayHandlesByAccountId(results.posts.map((p) => p.accountId), supabase),
+      displayHandlesByAccountId(
+        // A person row's id IS its account id.
+        [...results.posts.map((p) => p.accountId), ...results.people.map((p) => p.id)],
+        supabase,
+      ),
     ])
     for (const article of results.articles) {
       const entry = article.authorId ? authorMap[article.authorId] : null
@@ -97,7 +102,11 @@ export async function GET(request) {
       if (entry) {
         post.identity = `@${entry.handle}`
         post.identityColor = entry.color ?? null
+        post.identityAvatar = entry.avatar ?? null
       }
+    }
+    for (const person of results.people) {
+      person.avatar = accountMap[person.id]?.avatar ?? null
     }
   } catch (err) {
     // Byline enrichment is cosmetic — never fail the search over it.

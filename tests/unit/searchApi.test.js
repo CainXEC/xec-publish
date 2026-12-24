@@ -67,6 +67,7 @@ describe('address paste short-circuit', () => {
         id: BARE,
         handle: 'simon',
         handleColor: '#3df0ff',
+        avatar: null,
         identity: '@simon',
         route: `/@${BARE}`,
       },

@@ -28,6 +28,7 @@ import { canBuildFeedPaymentLocally, buildFeedPaymentLocally } from '@/lib/feed/
 import { confirmFeedPostInBackground } from '@/lib/feed/confirmFeedPost'
 import { combineForumContent, FORUM_TITLE_MAX } from '@/lib/forumPost'
 import PocketWaitHint from '@/components/pocket/PocketWaitHint'
+import Avatar from '@/components/Avatar'
 
 // Top-of-feed placeholders: posting here costs real XEC, so the prompts lean
 // into "make it worth it" and the proof-of-writing name instead of a generic
@@ -460,6 +461,7 @@ export default function ComposeBox({
         author_identity: snap.identity ?? null,
         displayIdentity: snap.identity ?? null,
         displayColor: snap.handleColor ?? null,
+        displayAvatar: snap.avatar ?? null,
         payer_address: snap.primaryAddress ?? null,
         payout_address: snap.primaryAddress ?? null,
         amount_sats: null,
@@ -792,7 +794,7 @@ export default function ComposeBox({
                     className="mentionsuggest-handle"
                     style={it.color ? { '--hc': it.color } : undefined}
                   >
-                    @{it.handle}
+                    <Avatar hash={it.avatar} size={20} gap={7} />@{it.handle}
                   </span>
                 </button>
               </li>

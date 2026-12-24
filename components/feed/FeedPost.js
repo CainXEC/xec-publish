@@ -37,6 +37,7 @@ import EgiftEmbed from '@/components/feed/EgiftEmbed'
 import { FEED_ACTION } from '@/lib/feedProtocol'
 import { markSeen } from '@/lib/feedSeenStore'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
+import Avatar from '@/components/Avatar'
 
 function timeAgo(iso) {
   if (!iso) return ''
@@ -81,7 +82,7 @@ const TOP_REPLY_CLAMP_CHARS = 120
  * frozen author_identity for optimistic posts): "@handle" links to the profile;
  * a raw address is shown as truncated monospace text.
  */
-function Byline({ identity, color, isAi = false }) {
+function Byline({ identity, color, avatar = null, avatarSize = 26, isAi = false }) {
   const id = typeof identity === 'string' ? identity.trim() : ''
   // AI-operated account (authors.is_ai) -> disclose right in the byline row.
   const aiBadge = isAi ? (
@@ -96,6 +97,7 @@ function Byline({ identity, color, isAi = false }) {
     return (
       <>
         <Link href={`/@${handle}`} className="byline" style={color ? { '--hc': color } : undefined}>
+          <Avatar hash={avatar} size={avatarSize} />
           {handle}
         </Link>
         {aiBadge}
@@ -568,6 +570,7 @@ export default function FeedPost({ post, onReplied, onQuoted, viewerAccountId = 
         <Byline
           identity={post.displayIdentity ?? post.author_identity}
           color={post.displayColor}
+          avatar={post.displayAvatar}
           isAi={Boolean(post.displayIsAi)}
         />
         {canManageAuthor ? (
@@ -682,6 +685,8 @@ export default function FeedPost({ post, onReplied, onQuoted, viewerAccountId = 
           <Byline
             identity={topReply.displayIdentity ?? topReply.author_identity}
             color={topReply.displayColor}
+            avatar={topReply.displayAvatar}
+            avatarSize={18}
             isAi={Boolean(topReply.displayIsAi)}
           />
           <span className="toprep-body">{topReplyText}</span>

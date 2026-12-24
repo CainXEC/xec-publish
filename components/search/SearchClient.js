@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import FeedTopbar from '@/components/feed/FeedTopbar'
+import Avatar from '@/components/Avatar'
 import { FEED_CSS } from '@/components/feed/feedTheme'
 import { parseSnippetSegments } from '@/lib/searchSnippet'
 
@@ -105,6 +106,7 @@ function PostRow({ r }) {
           className="srch-byline"
           style={r.identityColor ? { '--hc': r.identityColor } : undefined}
         >
+          <Avatar hash={r.identityAvatar} size={22} gap={7} />
           {r.identity?.startsWith('@') ? r.identity : shortAddress(r.identity)}
         </span>
         <span>{fmtDate(r.createdAt)}</span>
@@ -122,6 +124,7 @@ function PersonRow({ r }) {
         className={r.handle ? 'srch-handle' : 'srch-addr'}
         style={r.handle && r.handleColor ? { '--hc': r.handleColor } : undefined}
       >
+        {r.handle ? <Avatar hash={r.avatar} size={32} gap={10} /> : null}
         {label}
       </span>
     </Link>

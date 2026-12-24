@@ -7,7 +7,7 @@ import { NextResponse } from 'next/server'
 import { adminDb } from '@/lib/db'
 import { getAuthedAccount } from '@/lib/authHelpers'
 import { rateLimit } from '@/lib/rateLimit'
-import { FEED_IMAGE_BUCKET } from '@/lib/feedImages'
+import { FEED_IMAGE_BUCKET, PROFILE_PICTURE_SIDE } from '@/lib/feedImages'
 import { moderateImage, ModerationUnavailableError } from '@/lib/moderateImage'
 
 // =============================================================================
@@ -24,6 +24,10 @@ import { moderateImage, ModerationUnavailableError } from '@/lib/moderateImage'
 //  3. Safety-checked (lib/moderateImage) on a small copy. A refused picture is
 //     recorded in feed_images as 'blocked' and its file is NEVER stored.
 //  4. Stored in the public `feed-images` bucket as <sha256>.webp and recorded.
+//
+//  ?for=profile uploads a PROFILE PICTURE instead: handle owners only, and step 2
+//  crops it to a 400×400 square. Same check, same bucket; it's shown only once
+//  it's paid for (app/api/profile/picture).
 //
 //  Returns { ok, hash, width, height }. The composer puts [image:<hash>] in the
 //  post text (lib/feedImages), so the on-chain hash commits to these bytes.
@@ -73,6 +77,10 @@ export async function GET() {
 export async function POST(request) {
   const acct = await getAuthedAccount().catch(() => null)
   if (!acct?.accountId) return fail(401, 'Log in to add pictures.')
+  const forProfile = new URL(request.url).searchParams.get('for') === 'profile'
+  if (forProfile && !acct.handle) {
+    return fail(403, 'Profile pictures are for handle owners.')
+  }
 
   if (!(await rateLimit(`acct:${acct.accountId}`, UPLOADS_PER_HOUR, 3600, 'feed-image-upload'))) {
     return fail(429, 'Too many pictures for now. Try again in a while.')
@@ -107,7 +115,11 @@ export async function POST(request) {
     }
     cleaned = await sharp(input, opts)
       .rotate() // apply the phone's orientation flag before the flag is dropped
-      .resize({ width: MAX_SIDE, height: MAX_SIDE, fit: 'inside', withoutEnlargement: true })
+      .resize(
+        forProfile
+          ? { width: PROFILE_PICTURE_SIDE, height: PROFILE_PICTURE_SIDE, fit: 'cover' }
+          : { width: MAX_SIDE, height: MAX_SIDE, fit: 'inside', withoutEnlargement: true },
+      )
       .webp({ quality: 82 })
       .toBuffer({ resolveWithObject: true })
   } catch {

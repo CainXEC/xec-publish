@@ -27,6 +27,7 @@ import { getPocketSnapshot } from '@/lib/pocket/store'
 import { confirmCommentInBackground } from '@/lib/comments/confirmComment'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import PocketWaitHint from '@/components/pocket/PocketWaitHint'
+import Avatar from '@/components/Avatar'
 
 // =============================================================================
 //  ArticleComments — paid, threaded comments on an article.
@@ -309,6 +310,7 @@ function CommentComposer({ postId, parentId = null, autoFocus = false, onPosted,
             author_identity: snap.identity ?? null,
             payer_address: snap.primaryAddress ?? null,
             color: snap.handleColor ?? null,
+            avatar: snap.avatar ?? null,
             created_at: new Date().toISOString(),
             deleted: false,
             optimistic: true,
@@ -623,7 +625,7 @@ export default function ArticleComments({ postId, canComment, me, isAuthorSessio
       setComments((prev) => {
         if (comment.txid && prev.some((c) => c.txid === comment.txid)) {
           // Merge (not replace): the confirm row corrects the byline/id but
-          // carries no `color`/`isAi`, so keep the optimistic ones through the swap.
+          // carries no `color`/`avatar`/`isAi`, so keep the optimistic ones through the swap.
           return prev.map((c) => (c.txid === comment.txid ? { ...c, ...comment, deleted: false } : c))
         }
         return [...prev, { ...comment, deleted: false }]
@@ -801,6 +803,7 @@ export default function ArticleComments({ postId, canComment, me, isAuthorSessio
                   <div>
                     {profileTo ? (
                       <Link href={profileTo} className="commentaddr" style={bylineStyle}>
+                        <Avatar hash={comment.deleted ? null : comment.avatar} size={24} />
                         {truncateIdentity(byline)}
                       </Link>
                     ) : (

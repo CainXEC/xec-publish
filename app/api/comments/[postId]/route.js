@@ -51,12 +51,13 @@ export async function GET(request, { params }) {
   // three things a live byline needs, resolved per account.
   const handleByAccount = new Map()
   const colorByAccount = new Map()
+  const avatarByAccount = new Map()
   const primaryByAccount = new Map()
   if (accountIds.length > 0) {
     const [{ data: accts }, { data: primaries }] = await Promise.all([
       supabase
         .from('accounts')
-        .select('id, display_handle, handle_color, authors(is_ai)')
+        .select('id, display_handle, handle_color, avatar_hash, authors(is_ai)')
         .in('id', accountIds),
       supabase
         .from('account_addresses')
@@ -69,6 +70,7 @@ export async function GET(request, { params }) {
       if (author?.is_ai === true) aiAccounts.add(a.id)
       if (a.display_handle) handleByAccount.set(a.id, a.display_handle)
       if (a.handle_color) colorByAccount.set(a.id, a.handle_color)
+      if (a.avatar_hash) avatarByAccount.set(a.id, a.avatar_hash)
     }
     for (const r of primaries ?? []) {
       if (!primaryByAccount.has(r.account_id)) primaryByAccount.set(r.account_id, r.address)
@@ -80,7 +82,8 @@ export async function GET(request, { params }) {
   // account still holds one, else its current primary address. The frozen
   // author_identity stays only as a last-resort fallback for legacy rows with
   // no linked account — so a handle since sold/renamed stops showing here.
-  // Only a live handle byline carries the custom color (address bylines don't).
+  // Only a live handle byline carries the custom color and the profile picture
+  // (address bylines don't).
   const liveByline = (accountId, frozen, payer) => {
     const handle = accountId ? handleByAccount.get(accountId) : null
     if (handle) return `@${handle}`
@@ -126,12 +129,13 @@ export async function GET(request, { params }) {
     const isAi = author_account_id ? aiAccounts.has(author_account_id) : false
     const hasHandle = author_account_id ? handleByAccount.has(author_account_id) : false
     const color = hasHandle ? colorByAccount.get(author_account_id) ?? null : null
+    const avatar = hasHandle ? avatarByAccount.get(author_account_id) ?? null : null
     const author_identity = liveByline(author_account_id, c.author_identity, c.payer_address)
     const reactionCounts = c.txid ? reactionCountsByTxid.get(c.txid) ?? {} : {}
     const reactedByViewer = c.txid ? reactedByViewerTxids.has(c.txid) : false
     return c.deleted_at
-      ? { ...rest, isAi, color: null, reactionCounts: {}, content: '', deleted: true }
-      : { ...rest, isAi, color, author_identity, reactionCounts, reactedByViewer, deleted: false }
+      ? { ...rest, isAi, color: null, avatar: null, reactionCounts: {}, content: '', deleted: true }
+      : { ...rest, isAi, color, avatar, author_identity, reactionCounts, reactedByViewer, deleted: false }
   })
 
   return NextResponse.json({ comments })

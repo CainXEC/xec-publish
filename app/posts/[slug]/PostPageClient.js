@@ -29,6 +29,7 @@ import { formatReadingTimeLabel } from '@/lib/getReadingTime'
 import { actorLabel, timeAgo } from '@/lib/notifFormat'
 import { profileHrefForIdentity } from '@/lib/contentLinks'
 import ArticleProse from '@/components/ArticleProse'
+import Avatar from '@/components/Avatar'
 
 // Server and client must render the SAME text on first paint, or React throws
 // a hydration mismatch (#418): the server runs in UTC, the browser in the
@@ -920,6 +921,9 @@ export default function PostPageClient({
                       : undefined
                   }
                 >
+                  {author?.display_handle?.trim() ? (
+                    <Avatar hash={author.avatar_hash} size={28} />
+                  ) : null}
                   {author?.display_handle?.trim() ||
                     (authorXecAddress
                       ? `${authorXecAddress.slice(0, 8)}…${authorXecAddress.slice(-4)}`

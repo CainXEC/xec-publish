@@ -11,6 +11,7 @@ import { extractFeedPostTxid, stripFeedPostLink } from '@/lib/contentLinks'
 import { extractYouTubeId, stripYouTubeLink } from '@/lib/youtubeLinks'
 import { extractXPostId, stripXPostLink } from '@/lib/xLinks'
 import { extractEgiftHref, stripEgiftLink } from '@/lib/egiftLinks'
+import Avatar from '@/components/Avatar'
 
 function timeAgo(iso) {
   if (!iso) return ''
@@ -45,11 +46,12 @@ function previewTextFor(content) {
   return stripImageMarkers(text)
 }
 
-function CardByline({ identity, color }) {
+function CardByline({ identity, color, avatar }) {
   const id = typeof identity === 'string' ? identity.trim() : ''
   if (id.startsWith('@')) {
     return (
       <Link href={`/@${id.slice(1)}`} className="byline" style={color ? { '--hc': color } : undefined}>
+        <Avatar hash={avatar} size={22} gap={7} />
         {id.slice(1)}
       </Link>
     )
@@ -110,7 +112,11 @@ export default function ForumPostCard({ post }) {
       }}
     >
       <div className="forumcard-meta">
-        <CardByline identity={post.displayIdentity ?? post.author_identity} color={post.displayColor} />
+        <CardByline
+          identity={post.displayIdentity ?? post.author_identity}
+          color={post.displayColor}
+          avatar={post.displayAvatar}
+        />
         <span aria-hidden className="dot">·</span>
         <span className="time" suppressHydrationWarning>{timeAgo(post.created_at)}</span>
       </div>

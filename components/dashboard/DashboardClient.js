@@ -17,6 +17,7 @@ import {
 } from '@/lib/supabaseUnlockEarnings'
 import { deletePost } from '@/app/dashboard/deletePost'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
+import Avatar from '@/components/Avatar'
 
 const PAGE_SIZE = 25
 
@@ -253,6 +254,7 @@ function DashboardPostCard({
 export default function DashboardClient({
   identity,
   handleColor = null,
+  avatar = null,
   profileHref,
   bio,
   xecAddress,
@@ -661,6 +663,7 @@ export default function DashboardClient({
                 href={profileHref}
                 style={identity?.startsWith('@') && handleColor ? { '--hc': handleColor } : undefined}
               >
+                <Avatar hash={avatar} size={34} gap={10} />
                 {identity?.startsWith('@')
                   ? identity.slice(1)
                   : identity?.length <= 16
@@ -753,6 +756,7 @@ export default function DashboardClient({
                               className="dashfollow"
                               style={a.color ? { '--hc': a.color } : undefined}
                             >
+                              <Avatar hash={a.avatar} size={24} />
                               {a.display}
                             </Link>
                           ) : (

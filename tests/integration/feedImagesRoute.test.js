@@ -50,9 +50,9 @@ vi.mock('@/lib/db', () => ({
 
 import { POST } from '@/app/api/feed/images/route'
 
-const post = (body, type = 'image/jpeg') =>
+const post = (body, type = 'image/jpeg', query = '') =>
   POST(
-    new Request('https://example.test/api/feed/images', {
+    new Request(`https://example.test/api/feed/images${query}`, {
       method: 'POST',
       headers: { 'content-type': type },
       body,
@@ -169,5 +169,29 @@ describe('POST /api/feed/images', () => {
   it('refuses an oversized upload', async () => {
     const big = Buffer.alloc(4 * 1024 * 1024 + 1)
     expect((await post(big)).status).toBe(413)
+  })
+
+  describe('?for=profile', () => {
+    it('stores a 400×400 square for a handle owner, after the same safety check', async () => {
+      mocks.acct = { ...mocks.acct, handle: 'cain' }
+      const res = await post(await phonePhoto(), 'image/jpeg', '?for=profile')
+      expect(res.status).toBe(200)
+      expect(await res.json()).toMatchObject({ ok: true, width: 400, height: 400 })
+      expect(await sharp(mocks.uploads[0].bytes).metadata()).toMatchObject({ width: 400, height: 400 })
+      expect(mocks.moderateImage).toHaveBeenCalledTimes(1)
+    })
+
+    it('refuses an account with no handle before touching the picture', async () => {
+      mocks.acct = { ...mocks.acct, handle: null }
+      const res = await post(await phonePhoto(), 'image/jpeg', '?for=profile')
+      expect(res.status).toBe(403)
+      expect(mocks.moderateImage).not.toHaveBeenCalled()
+      expect(mocks.uploads).toHaveLength(0)
+    })
+
+    it('leaves ordinary pictures open to accounts without a handle', async () => {
+      mocks.acct = { ...mocks.acct, handle: null }
+      expect((await post(await phonePhoto())).status).toBe(200)
+    })
   })
 })

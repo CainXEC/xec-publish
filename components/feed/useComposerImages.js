@@ -85,9 +85,10 @@ export function imageFilesFrom(dataTransfer) {
  * Upload ONE picked picture: shrink it if needed, send it to /api/feed/images
  * (which cleans it, runs the safety check and stores it) and resolve to its
  * hash. Throws an Error whose message is ready to show the writer. Shared by
- * the feed/comment composers (useComposerImages) and the article editor.
+ * the feed/comment composers (useComposerImages), the article editor and, with
+ * `forProfile`, the profile-picture card (handle owners only, stored square).
  */
-export async function uploadPicture(file) {
+export async function uploadPicture(file, { forProfile = false } = {}) {
   let body
   try {
     body = await prepareUpload(file)
@@ -96,7 +97,7 @@ export async function uploadPicture(file) {
   }
   let res
   try {
-    res = await fetch('/api/feed/images', {
+    res = await fetch(forProfile ? '/api/feed/images?for=profile' : '/api/feed/images', {
       method: 'POST',
       headers: { 'content-type': body.type || 'application/octet-stream' },
       body,

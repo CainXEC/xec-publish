@@ -168,9 +168,22 @@ describe('decodeFeedOpReturn', () => {
   })
 
   it('returns null for an out-of-range action opcode', () => {
-    // OP_15 (0x5f) is beyond the defined POWR actions (OP_1..OP_14, FORUM=14).
-    const bad = `6a04${LOKAD_HEX}005f` + `20${TARGET}`
+    // OP_16 (0x60) is beyond the defined POWR actions (OP_1..OP_15, PICTURE=15).
+    const bad = `6a04${LOKAD_HEX}0060` + `20${TARGET}`
     expect(decodeFeedOpReturn(bad)).toBeNull()
+  })
+
+  it('round-trips a profile picture: OP_15 with only the picture hash', () => {
+    const hash = 'c'.repeat(64)
+    const raw = encodeFeedOpReturnRaw({ action: FEED_ACTION.PICTURE, contentHash: hash })
+    expect(raw).toBe(`04${LOKAD_HEX}005f20${hash}`)
+    expect(decodeFeedOpReturn(asScript(raw))).toMatchObject({
+      version: 0,
+      action: FEED_ACTION.PICTURE,
+      targetTxid: null,
+      contentHash: hash,
+      nonce: null,
+    })
   })
 
   it('round-trips a tip: a bare marker with no target/hash/nonce', () => {

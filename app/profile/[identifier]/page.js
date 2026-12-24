@@ -147,6 +147,7 @@ export default async function ProfilePage({ params }) {
       identity={resolved.identity}
       isAddressIdentity={isAddressIdentity}
       handleColor={resolved.handleColor}
+      avatar={resolved.avatar}
       isAi={resolved.author?.is_ai === true}
       bio={resolved.author?.bio ?? null}
       handleHistory={handleHistory}

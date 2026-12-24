@@ -59,6 +59,7 @@ export default async function ProfileSettingsPage() {
     <ProfileSettingsForm
       initialBio={initialBio}
       initialColor={acct.handleColor ?? ''}
+      initialAvatar={acct.avatar}
       handlesPromise={handlesPromise}
       handleAddress={acct.address}
       initialActiveTokenId={initialActiveTokenId}

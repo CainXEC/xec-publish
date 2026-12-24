@@ -62,7 +62,9 @@ https://ecashskill.vercel.app/skills/SKILL.md
 - ONE envelope for every on-chain action: feed (post/reply/quote/repost/like)
   + site actions that used to ride a bare UUID push (publish/unlock/auth/handle)
   + article comments (comment/comment_reply, OP_10/OP_11 — distinct from feed
-  post/reply so they read as comments on chain). Layout: LOKAD(4) | OP_0 version
+  post/reply so they read as comments on chain), tips (OP_13), forum creation
+  (OP_14) and profile pictures (OP_15, contentHash = sha256 of the picture's
+  stored bytes). One bare opcode is left (OP_16). Layout: LOKAD(4) | OP_0 version
   | OP_N action | [targetTxid 32] | [contentHash 32] | [nonce 36]. targetTxid on
   reply/quote/repost/like/comment_reply; contentHash on
   post/reply/quote/publish/comment/comment_reply; nonce (ASCII UUID) on
@@ -126,6 +128,11 @@ https://ecashskill.vercel.app/skills/SKILL.md
 - 10,000 hard cap, auto-pause at sellout (nft_mint_counter).
 
 ## Platform conventions
+- Profile pictures: accounts.avatar_hash (sql/profile_pictures.sql), set only by
+  the set_profile_picture RPC after a 1,000 XEC payment (100% platform, one use
+  per txid); removal is free. HANDLE OWNERS ONLY — a picture is read alongside the
+  live display_handle (lib/authorDisplayHandles `avatar`), never on its own, so it
+  hides when the handle is sold. Render with components/Avatar.js.
 - Platform fee 6% (author receives 94%). Platform address:
   ecash:qrw35trzq7hagejru2h3eqf5eyhxxmg4cul69u7am3
 - Paywall: locked content must NEVER reach the client

@@ -14,6 +14,7 @@ import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { FEED_CSS } from '@/components/feed/feedTheme'
 import { formatReadingTimeLabel } from '@/lib/getReadingTime'
 import { isSelectingWithin, wasDrag } from '@/lib/selectionGuard'
+import Avatar from '@/components/Avatar'
 
 function truncateAddress(addr) {
   const t = String(addr ?? '').trim()
@@ -345,6 +346,7 @@ export default function AuthorProfilePageClient({
   identity,
   isAddressIdentity = false,
   handleColor = null,
+  avatar = null,
   isAi = false,
   bio = null,
   handleHistory = null,
@@ -588,6 +590,9 @@ export default function AuthorProfilePageClient({
         ) : null}
         <div style={readerSlug ? { display: 'none' } : undefined}>
         <header className="profhead">
+          {!isAddressIdentity && avatar ? (
+            <Avatar hash={avatar} size={88} gap={0} style={{ display: 'block', margin: '0 0 14px' }} />
+          ) : null}
           <h1
             className={`profname${isAddressIdentity ? ' isaddr' : ''}`}
             style={!isAddressIdentity && handleColor ? { '--hc': handleColor } : undefined}

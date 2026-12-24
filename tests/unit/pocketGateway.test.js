@@ -72,6 +72,7 @@ describe('spendEligibility', () => {
     // Forum creation is a 100%-platform fee bound to the account, not the payer —
     // pocket-eligible like a post (10,000 XEC fits the 30,000 XEC balance).
     expect(spendEligibility('forum-create', 10_000).eligible).toBe(true)
+    expect(spendEligibility('profile-picture', 1_000).eligible).toBe(true)
   })
 
   it('routes structural exclusions to Cashtab regardless of balance', async () => {

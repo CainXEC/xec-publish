@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import HandleCardImage from '@/components/HandleCardImage'
+import Avatar from '@/components/Avatar'
 import { isSelectingWithin, wasDrag } from '@/lib/selectionGuard'
 import { labelEgiftLinks } from '@/lib/egiftLinks'
 import FeedImages from '@/components/feed/FeedImages'
@@ -14,11 +15,12 @@ function truncateAddress(addr) {
   return `${t.slice(0, 10)}…${t.slice(-4)}`
 }
 
-function QuotedByline({ identity, color }) {
+function QuotedByline({ identity, color, avatar }) {
   const id = typeof identity === 'string' ? identity.trim() : ''
   if (id.startsWith('@')) {
     return (
       <Link href={`/@${id.slice(1)}`} className="qbyline" style={color ? { '--hc': color } : undefined}>
+        <Avatar hash={avatar} size={20} gap={6} />
         {id.slice(1)}
       </Link>
     )
@@ -85,7 +87,11 @@ export default function QuotedEmbed({ post, interactive = true, onOpenThread = n
         </div>
       ) : null}
       <div className="qmeta">
-        <QuotedByline identity={post.displayIdentity ?? post.author_identity} color={post.displayColor} />
+        <QuotedByline
+          identity={post.displayIdentity ?? post.author_identity}
+          color={post.displayColor}
+          avatar={post.displayAvatar}
+        />
       </div>
       {/* Forum topics carry a title — lead with it so the embed reads like a
           Reddit link preview (title, then a taste of the body). */}

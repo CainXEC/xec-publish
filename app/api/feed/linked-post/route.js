@@ -60,6 +60,7 @@ export async function GET(request) {
       author_identity: row.author_identity,
       displayIdentity,
       displayColor: entry?.color ?? null,
+      displayAvatar: entry?.avatar ?? null,
       forumSlug,
       isForumComment: forumSlug ? row.action === 2 : false,
     },

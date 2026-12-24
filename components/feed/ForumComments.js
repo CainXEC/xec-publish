@@ -15,6 +15,7 @@ import { imageHashesForPost, stripImageMarkers } from '@/lib/feedImages'
 import { xPostIdForPost, stripXPostLink } from '@/lib/xLinks'
 import EgiftEmbed from '@/components/feed/EgiftEmbed'
 import { egiftHrefForPost, stripEgiftLink } from '@/lib/egiftLinks'
+import Avatar from '@/components/Avatar'
 
 function truncateAddress(addr) {
   const t = String(addr ?? '').trim()
@@ -37,11 +38,12 @@ function timeAgo(iso) {
   return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
 }
 
-function CommentByline({ identity, color }) {
+function CommentByline({ identity, color, avatar }) {
   const id = typeof identity === 'string' ? identity.trim() : ''
   if (id.startsWith('@')) {
     return (
       <Link href={`/@${id.slice(1)}`} className="byline" style={color ? { '--hc': color } : undefined}>
+        <Avatar hash={avatar} size={22} gap={7} />
         {id.slice(1)}
       </Link>
     )
@@ -83,7 +85,11 @@ function CommentNode({ comment, childrenByParent, viewerAccountId, onReplyAdded,
     >
       <div className="fcomment-main">
         <div className="fcomment-meta">
-          <CommentByline identity={comment.displayIdentity ?? comment.author_identity} color={comment.displayColor} />
+          <CommentByline
+            identity={comment.displayIdentity ?? comment.author_identity}
+            color={comment.displayColor}
+            avatar={comment.displayAvatar}
+          />
           <span aria-hidden className="dot">·</span>
           <Link href={`/feed/${comment.txid}`} className="time" suppressHydrationWarning>
             {timeAgo(comment.created_at)}

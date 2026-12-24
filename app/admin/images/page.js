@@ -15,7 +15,8 @@ export const metadata = {
 }
 
 // =============================================================================
-//  /admin/images — every picture uploaded for feed posts, newest first
+//  /admin/images — every picture uploaded (posts, articles, comments, profile
+//  pictures), newest first
 //  (feed_images, sql/feed_images.sql).
 //
 //  Passed pictures show with a Remove button (deletes the file so it stops
@@ -92,7 +93,7 @@ export default async function FeedImagesAdminPage() {
       <main className="wrap">
         <h1 className="aq-head">Pictures</h1>
         <p className="aq-sub">
-          Every picture uploaded for feed posts, newest first (last {LIMIT}). Each one passed the
+          Every picture uploaded for posts, articles, comments and profiles, newest first (last {LIMIT}). Each one passed the
           automatic safety check before it was stored. Remove deletes the file, so the picture stops
           loading everywhere; the post&apos;s text stays. Refused uploads were never stored and show
           without the picture.

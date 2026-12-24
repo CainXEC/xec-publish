@@ -30,6 +30,7 @@ import { setTranslation, setArticleIntent } from '@/lib/translateStore'
 import { fetchTranslation } from '@/lib/translateClient'
 import { ARTICLE_CSS } from '@/app/posts/[slug]/articleTheme'
 import ArticleProse from '@/components/ArticleProse'
+import Avatar from '@/components/Avatar'
 import { actorLabel, timeAgo } from '@/lib/notifFormat'
 import { profileHrefForIdentity } from '@/lib/contentLinks'
 
@@ -232,6 +233,7 @@ export default function HomeReader({ slug, onClose, backLabel = '← Feed' }) {
                     }
                     style={d.author.color ? { '--hc': d.author.color } : undefined}
                   >
+                    {d.author.handle ? <Avatar hash={d.author.avatar} size={22} gap={6} /> : null}
                     {d.author.handle ? `@${d.author.handle}` : d.author.name}
                   </Link>
                 ) : (
