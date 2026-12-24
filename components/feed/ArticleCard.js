@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { extractArticleSlug } from '@/lib/articleLinks'
+import { extractArticleRef } from '@/lib/articleLinks'
 import { formatReadingTimeLabel } from '@/lib/getReadingTime'
 
 // Longer teasers are clamped inside the card; the full article is one tap away.
@@ -15,13 +15,13 @@ function priceLabel(priceXec) {
 }
 
 /**
- * A compact preview card for an on-site article linked from a feed post. Given
- * a server-resolved `card` it renders immediately; for a just-posted (optimistic)
- * entry that only carries the raw text, it derives the slug from `content` and
- * hydrates the card from /api/feed/article-card. Renders nothing until (and
- * unless) a real published article resolves.
+ * The article card for a post. A server-resolved `card` is used as is; for a
+ * just-posted (optimistic) entry that only carries the raw text, the article is found
+ * from `content` and hydrated from /api/feed/article-card. Null until (and unless) a
+ * real published article resolves. A hook so the post can also hide the link's raw URL
+ * once its card is there (articleTextWithoutLink).
  */
-export default function ArticleCard({ card = null, content = '' }) {
+export function useArticleCard(card = null, content = '') {
   // A server-decorated post carries `card`; a just-posted (optimistic) one only
   // has the raw text, so we hydrate from the slug. Deriving `resolved` from the
   // prop (rather than mirroring it into state) keeps the only setState in the
@@ -30,10 +30,10 @@ export default function ArticleCard({ card = null, content = '' }) {
 
   useEffect(() => {
     if (card) return
-    const slug = extractArticleSlug(content)
-    if (!slug) return
+    const ref = extractArticleRef(content)
+    if (!ref) return
     let alive = true
-    fetch(`/api/feed/article-card?slug=${encodeURIComponent(slug)}`)
+    fetch(`/api/feed/article-card?slug=${encodeURIComponent(ref.slug)}${ref.legacy ? '&legacy=1' : ''}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
         if (alive && j?.ok && j.card) setFetched(j.card)
@@ -44,7 +44,15 @@ export default function ArticleCard({ card = null, content = '' }) {
     }
   }, [card, content])
 
-  const resolved = card ?? fetched
+  return card ?? fetched
+}
+
+/**
+ * A compact preview card for an on-site article linked from a feed post. Pass the
+ * resolved `card`, or the post's `content` to have it looked up (useArticleCard).
+ */
+export default function ArticleCard({ card = null, content = '' }) {
+  const resolved = useArticleCard(card, content)
   if (!resolved) return null
 
   const readingLabel = formatReadingTimeLabel(resolved.readingTimeMinutes)
@@ -54,7 +62,7 @@ export default function ArticleCard({ card = null, content = '' }) {
   ].filter(Boolean)
 
   return (
-    <Link href={`/posts/${resolved.slug}`} className="artcard">
+    <Link href={resolved.href ?? `/posts/${resolved.slug}`} className="artcard">
       <span className="artcard-tag">Article</span>
       <span className="artcard-title">{resolved.title || 'Read the article'}</span>
       {resolved.teaser ? (

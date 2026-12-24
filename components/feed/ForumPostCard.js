@@ -6,7 +6,7 @@ import FeedBody from '@/components/feed/FeedBody'
 import { extractImageHashes, stripImageMarkers } from '@/lib/feedImages'
 import { REACTIONS } from '@/lib/reactions'
 import { isSelectingWithin, wasDrag } from '@/lib/selectionGuard'
-import { extractArticleSlug, stripArticleLink } from '@/lib/articleLinks'
+import { articleTextWithoutLink } from '@/lib/articleLinks'
 import { extractFeedPostTxid, stripFeedPostLink } from '@/lib/contentLinks'
 import { extractYouTubeId, stripYouTubeLink } from '@/lib/youtubeLinks'
 import { extractXPostId, stripXPostLink } from '@/lib/xLinks'
@@ -37,8 +37,8 @@ function truncateAddress(addr) {
 
 // Strip link kinds from the preview text — on the thread page they render as
 // their own embed/card, but the card is just a taste, so drop the raw URL.
-function previewTextFor(content) {
-  let text = extractArticleSlug(content) ? stripArticleLink(content) : content
+function previewTextFor(content, articleCard) {
+  let text = articleTextWithoutLink(content, articleCard)
   text = extractFeedPostTxid(text) ? stripFeedPostLink(text) : text
   text = extractYouTubeId(text) ? stripYouTubeLink(text) : text
   text = extractXPostId(text) ? stripXPostLink(text) : text
@@ -91,7 +91,7 @@ export default function ForumPostCard({ post }) {
     router.push(`/feed/${post.txid}`)
   }
 
-  const previewText = previewTextFor(post.content ?? '')
+  const previewText = previewTextFor(post.content ?? '', post.articleCard)
   // A video is shown as a compact chip on the card (the full player is on the
   // post's page) so the directory list stays scannable, not a wall of players.
   const hasVideo = extractYouTubeId(post.content ?? '') != null

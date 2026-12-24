@@ -7,7 +7,7 @@ import ComposeBox from '@/components/feed/ComposeBox'
 import EngagementBar from '@/components/feed/EngagementBar'
 import QuotedEmbed from '@/components/feed/QuotedEmbed'
 import LinkedPostEmbed from '@/components/feed/LinkedPostEmbed'
-import ArticleCard from '@/components/feed/ArticleCard'
+import ArticleCard, { useArticleCard } from '@/components/feed/ArticleCard'
 import ForumCard from '@/components/feed/ForumCard'
 import MintCard from '@/components/feed/MintCard'
 import PollCard from '@/components/feed/PollCard'
@@ -23,7 +23,7 @@ import {
   subscribePinned,
   hydratePinned,
 } from '@/lib/pinnedStore'
-import { extractArticleSlug, stripArticleLink } from '@/lib/articleLinks'
+import { articleTextWithoutLink } from '@/lib/articleLinks'
 import { clampBody, extractFeedPostTxid, stripFeedPostLink } from '@/lib/contentLinks'
 import { extractForumSlug, stripForumLink } from '@/lib/forumLinks'
 import { youTubeIdForPost, stripYouTubeLink } from '@/lib/youtubeLinks'
@@ -303,7 +303,8 @@ export default function FeedPost({ post, onReplied, onQuoted, viewerAccountId = 
   // On-site links render as an embed/card that IS the link, so strip the raw URL
   // from the displayed text (an article link → ArticleCard; a feed-post link →
   // QuotedEmbed). Keep `body` intact for the card's slug/txid detection.
-  let displayBody = extractArticleSlug(body) ? stripArticleLink(body) : body
+  const articleCard = useArticleCard(post.articleCard ?? null, post.deleted ? '' : body)
+  let displayBody = articleTextWithoutLink(body, articleCard)
   displayBody = extractFeedPostTxid(displayBody) ? stripFeedPostLink(displayBody) : displayBody
   displayBody = extractForumSlug(displayBody) ? stripForumLink(displayBody) : displayBody
   displayBody = ytId ? stripYouTubeLink(displayBody) : displayBody
@@ -473,7 +474,7 @@ export default function FeedPost({ post, onReplied, onQuoted, viewerAccountId = 
   const parentPreviewText = (() => {
     if (!post.parent || post.parent.deleted) return ''
     const raw = typeof post.parent.content === 'string' ? post.parent.content : ''
-    let t = extractArticleSlug(raw) ? stripArticleLink(raw) : raw
+    let t = articleTextWithoutLink(raw)
     t = extractFeedPostTxid(t) ? stripFeedPostLink(t) : t
     t = extractForumSlug(t) ? stripForumLink(t) : t
     t = labelImageMarkers(labelEgiftLinks(t)).trim()
@@ -507,7 +508,7 @@ export default function FeedPost({ post, onReplied, onQuoted, viewerAccountId = 
   const topReplyText = (() => {
     if (!topReply) return ''
     const raw = typeof topReply.content === 'string' ? topReply.content : ''
-    let t = extractArticleSlug(raw) ? stripArticleLink(raw) : raw
+    let t = articleTextWithoutLink(raw)
     t = extractFeedPostTxid(t) ? stripFeedPostLink(t) : t
     t = extractForumSlug(t) ? stripForumLink(t) : t
     t = labelImageMarkers(labelEgiftLinks(t)).trim()
@@ -662,7 +663,7 @@ export default function FeedPost({ post, onReplied, onQuoted, viewerAccountId = 
           ) : null}
 
           {!post.deleted ? (
-            <ArticleCard card={post.articleCard ?? null} content={body} />
+            <ArticleCard card={articleCard} />
           ) : null}
 
           {!post.deleted ? (

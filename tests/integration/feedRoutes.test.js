@@ -629,8 +629,8 @@ describe('GET /api/feed/article-card (byline follows the live handle)', () => {
     author_id: 'auth-1',
     authors: { username: 'founder' },
   }
-  const makeGetReq = (slug) => ({
-    nextUrl: { searchParams: new URLSearchParams({ slug }) },
+  const makeGetReq = (slug, extra = {}) => ({
+    nextUrl: { searchParams: new URLSearchParams({ slug, ...extra }) },
   })
 
   it('renders the account current handle over the frozen authors.username', async () => {
@@ -663,6 +663,20 @@ describe('GET /api/feed/article-card (byline follows the live handle)', () => {
     const res = await GET(makeGetReq('my-article'))
     const json = await res.json()
     expect(json.card.author).toBe('founder')
+    expect(json.card).toMatchObject({ legacy: false, href: '/posts/my-article' })
+  })
+
+  it('links an archive article to its root address, not /posts/', async () => {
+    useSupabase((state, term) => {
+      if (state.table === 'posts' && term === 'maybeSingle') {
+        return { data: { ...ARTICLE, slug: '26', legacy: true }, error: null }
+      }
+      if (state.table === 'accounts' && term === 'list') return { data: [], error: null }
+      return { data: null, error: null }
+    })
+    const { GET } = await import('@/app/api/feed/article-card/route')
+    const json = await (await GET(makeGetReq('26', { legacy: '1' }))).json()
+    expect(json.card).toMatchObject({ slug: '26', legacy: true, href: '/26' })
   })
 })
 

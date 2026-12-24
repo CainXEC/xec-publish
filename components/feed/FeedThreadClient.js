@@ -30,7 +30,7 @@ import {
   subscribePinned,
   hydratePinned,
 } from '@/lib/pinnedStore'
-import { extractArticleSlug, stripArticleLink } from '@/lib/articleLinks'
+import { articleTextWithoutLink } from '@/lib/articleLinks'
 import { extractFeedPostTxid, stripFeedPostLink } from '@/lib/contentLinks'
 import { extractForumSlug, stripForumLink } from '@/lib/forumLinks'
 import { youTubeIdForPost, stripYouTubeLink } from '@/lib/youtubeLinks'
@@ -51,8 +51,8 @@ import { FEED_CSS } from '@/components/feed/feedTheme'
 /** Strip both on-site link kinds (article + feed post) from displayed text — each
  *  is shown as its own embed/card, so the raw URL is redundant. Picture markers
  *  go too: the pictures render as a grid under the text. */
-function displayTextFor(content) {
-  let text = extractArticleSlug(content) ? stripArticleLink(content) : content
+function displayTextFor(content, articleCard) {
+  let text = articleTextWithoutLink(content, articleCard)
   text = extractFeedPostTxid(text) ? stripFeedPostLink(text) : text
   text = extractForumSlug(text) ? stripForumLink(text) : text
   return stripImageMarkers(text)
@@ -116,8 +116,8 @@ function ThreadByline({ identity, color = null, avatar = null }) {
  */
 // An ancestor's body with each embedded link's raw URL removed (the embed below
 // IS the link).
-function ancestorText(content, ytId, xId) {
-  let text = displayTextFor(content)
+function ancestorText(content, ytId, xId, articleCard) {
+  let text = displayTextFor(content, articleCard)
   if (ytId) text = stripYouTubeLink(text)
   if (xId) text = stripXPostLink(text)
   return stripEgiftLink(text)
@@ -192,7 +192,7 @@ function AncestorNode({ post, top = false, onOpenThread = null }) {
             <span className="tombstone">This post was deleted.</span>
           ) : (
             <FeedBody
-              text={tr ?? ancestorText(post.content, ancestorYtId, ancestorXId)}
+              text={tr ?? ancestorText(post.content, ancestorYtId, ancestorXId, post.articleCard)}
             />
           )}
         </p>
@@ -564,7 +564,7 @@ export default function FeedThreadClient({
                     // A YouTube link embeds a player on the focused post — a reply
                     // included — so strip its URL from the body when it does.
                     const ytId = youTubeIdForPost(post)
-                    let focusText = displayTextFor(post.content)
+                    let focusText = displayTextFor(post.content, post.articleCard)
                     if (ytId) focusText = stripYouTubeLink(focusText)
                     if (xPostIdForPost(post)) focusText = stripXPostLink(focusText)
                     if (egiftHrefForPost(post)) focusText = stripEgiftLink(focusText)
@@ -629,7 +629,7 @@ export default function FeedThreadClient({
                 ) : null}
                 {!rootDeleted &&
                 post.card_kind !== 'handle_mint' &&
-                (post.title || displayTextFor(post.content)) ? (
+                (post.title || displayTextFor(post.content, post.articleCard)) ? (
                   <TranslateButton
                     kind="feed"
                     id={post.txid}
