@@ -594,20 +594,13 @@ export default function FeedClient({
 
       <FeedTopbar signedIn={signedIn} isAuthor={isAuthor} liveRail />
 
-      {/* Desktop shell: one grid — the front page on the left and the feed
-          column at its usual 640px. The top bar's live pill opens the activity
-          rail as a third column (lib/liveRail.js); below 1280px there's only
-          room for two, so it takes the front page's place. Hidden rails aren't
-          grid items, so each tier lays out cleanly; below 1100px this wrapper
-          is a plain block and phones render exactly as before. */}
+      {/* Desktop shell: one grid — the feed first and widest, a slim front page
+          beside it. The top bar's live pill opens the activity rail as a third
+          column (lib/liveRail.js); below 1280px there's only room for two, so
+          it takes the front page's place. Hidden rails aren't grid items, so
+          each tier lays out cleanly; below 1100px this wrapper is a plain
+          block and phones render exactly as before. */}
       <div className="feed-cols">
-      <aside className="feed-left" aria-label="The front page — long-form writing">
-        <ArticleRail
-          closedMinWidth={DESKTOP_MIN}
-          currentSlug={pane?.kind === 'article' ? pane.slug : null}
-          onOpenStory={openStory}
-        />
-      </aside>
       <main className="wrap feed-main">
         {pane?.kind === 'article' ? (
           <HomeReader key={pane.slug} slug={pane.slug} onClose={closeReader} />
@@ -623,7 +616,7 @@ export default function FeedClient({
         ) : null}
         <div style={pane ? { display: 'none' } : undefined}>
         {/* The front page, reflowed above the feed below 1280px while the live
-            rail is open (CSS-hidden whenever the left rail carries it). Its own
+            rail is open (CSS-hidden whenever the side column carries it). Its own
             matchMedia gate means only one placement fetches at a time. */}
         <div className="feed-topstories">
           <ArticleRail variant="top" closedMinWidth={DESKTOP_MIN} />
@@ -739,6 +732,13 @@ export default function FeedClient({
         )}
         </div>
       </main>
+      <aside className="feed-paper" aria-label="The front page — long-form writing">
+        <ArticleRail
+          closedMinWidth={DESKTOP_MIN}
+          currentSlug={pane?.kind === 'article' ? pane.slug : null}
+          onOpenStory={openStory}
+        />
+      </aside>
 
       <aside className="feed-rail" id="live-rail" aria-label="Live on-chain activity">
         <ActivityRail

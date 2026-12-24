@@ -8,7 +8,7 @@
 
 import { DESKTOP_MIN } from '@/lib/liveRail'
 
-// The width at which the front page (left rail) joins the shell. A standard
+// The width at which the shell has room for three columns. A standard
 // Windows laptop is 1366px wide, or 1280 CSS px at the 1920×1080/150% scaling
 // Windows ships by default — both used to fall under the old 1400 floor and
 // lost the rail entirely. The three-column tier now starts at 1280 with the
@@ -18,6 +18,14 @@ import { DESKTOP_MIN } from '@/lib/liveRail'
 // to fetch: if the two ever disagree, the rail renders as an empty box.
 export const WIDE_RAIL_MIN = 1280
 
+// One text edge down the whole column: the number slot fits two digits, and the
+// top story's byline and preview sit under its headline like the rest.
+const PAPER_ONE_EDGE = `
+  .pow-feed .np-rank-n,.pow-feed .np-lead-n{min-width:19px;}
+  .pow-feed .np-lead-hrow{gap:11px;}
+  .pow-feed .np-lead-by,.pow-feed .np-lead-teaser-link{margin-left:30px;}
+`
+
 // Previews under every front page headline. Interpolated into FEED_CSS twice (a
 // container query and a media query can't share a block) — see .np-rank-teaser.
 const PAPER_PREVIEWS = `
@@ -25,11 +33,7 @@ const PAPER_PREVIEWS = `
     -webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;
     margin-top:6px;font-size:12.5px;line-height:1.6;color:var(--dim);}
   .pow-feed .np-rank:hover .np-rank-teaser{color:var(--text);}
-  /* One text edge down the whole column: the number slot fits two digits, and
-     the top story's byline and preview sit under its headline like the rest. */
-  .pow-feed .np-rank-n,.pow-feed .np-lead-n{min-width:19px;}
-  .pow-feed .np-lead-hrow{gap:11px;}
-  .pow-feed .np-lead-by,.pow-feed .np-lead-teaser-link{margin-left:30px;}
+  ${PAPER_ONE_EDGE}
 `
 
 export const FEED_CSS = `
@@ -1500,12 +1504,12 @@ html:not(.dark) .pow-feed .compose textarea::placeholder{color:#a9a597;}
 /* sticky topbar tint = translucent paper (dark default is set inline above) */
 html:not(.dark) .pow-feed .topbar{background:rgba(246,244,237,.85);}
 
-/* ---- desktop shell: 640px feed column + rails ----
+/* ---- desktop shell: the reading column + rails ----
    Only pages that render .feed-cols/.feed-rail are affected;
    below 1100px the rails are gone and .feed-cols is a plain block, so phones
    and tablets render exactly the pre-shell page. */
 .pow-feed .feed-rail{display:none;}
-.pow-feed .feed-left{display:none;}
+.pow-feed .feed-left,.pow-feed .feed-paper{display:none;}
 @media (min-width:1100px){
   .pow-feed.has-rail .topbar{max-width:1028px;}
   .pow-feed.has-rail .feed-cols{display:grid;grid-template-columns:minmax(0,640px) 330px;
@@ -1514,7 +1518,7 @@ html:not(.dark) .pow-feed .topbar{background:rgba(246,244,237,.85);}
   .pow-feed .feed-rail{display:block;position:sticky;top:76px;align-self:start;
     max-height:calc(100dvh - 96px);overflow-y:auto;}
 }
-/* Wide desktop: the front page joins on the left. The rails are elastic rather
+/* Wide desktop: a profile's own paper joins on the left. The rails are elastic rather
    than fixed so ONE tier covers every laptop instead of an all-or-nothing jump:
    at the 1280 floor they sit at their minimums (240 + 640 + 290 + gaps/padding
    = ~1237, which still clears a 1280 window carrying a classic Windows
@@ -1529,36 +1533,42 @@ html:not(.dark) .pow-feed .topbar{background:rgba(246,244,237,.85);}
   .pow-feed .feed-left{display:block;position:sticky;top:76px;align-self:start;
     max-height:calc(100dvh - 96px);overflow-y:auto;}
 }
-/* Live rail CLOSED (the default — see lib/liveRail.js): two equal columns, the
-   front page and the feed, filling the top bar's content width so their outer
-   edges line up with the hamburger and the theme toggle. At full size that's
-   644px each, so the feed keeps the 640 reading width it has everywhere else;
-   below 1346 both shrink together. Dropping the third column also frees enough
-   room for the front page to join at 1100 instead of ${WIDE_RAIL_MIN}. Only
-   .live-shell pages (home, thread, forum) collapse; a profile's economy rail and
-   the article editor's preview share .has-rail but always keep their right
-   column.
-   The top bar deliberately does NOT follow the columns when the rail opens: it's
-   the same width either way, so the pill stays under the cursor that just
-   clicked it. 1346 matches the three-column tier's bar above. */
+/* Home, thread and forum pages (.live-shell): THE FEED LEADS. It's the first
+   and widest column, held at 720 so a line of text stays comfortable to read,
+   with a slim front page (.feed-paper) beside it: 720+18+340+40 = 1118. The top
+   bar matches, so its outer edges line up with the columns'.
+   Live rail OPEN (the top bar's pill — lib/liveRail.js): below ${WIDE_RAIL_MIN} there's
+   only room for two columns, so it takes the front page's place and nothing
+   else moves. From ${WIDE_RAIL_MIN} it joins as a third column on the far right, both
+   side columns narrow a little, and the shell widens to 1346 so the feed keeps
+   nearly all its width (~690).
+   A profile's rails and the article editor's preview share .has-rail but keep
+   their own three-column layout above. */
 @media (min-width:1100px){
-  .pow-feed.has-rail.live-shell .topbar{max-width:1346px;}
-  html:not([data-live-rail="open"]) .pow-feed.live-shell .feed-cols{
-    grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;
-    max-width:1346px;margin:0 auto;padding:0 20px;}
-  html:not([data-live-rail="open"]) .pow-feed.live-shell .feed-left{
-    display:block;position:sticky;top:76px;align-self:start;
+  .pow-feed.has-rail.live-shell .topbar{max-width:1118px;}
+  .pow-feed.has-rail.live-shell .feed-cols{grid-template-columns:minmax(0,720px) 340px;
+    gap:18px;padding:0 20px;}
+  .pow-feed.live-shell .feed-paper{display:block;position:sticky;top:76px;align-self:start;
     max-height:calc(100dvh - 96px);overflow-y:auto;}
+  html[data-live-rail="open"] .pow-feed.live-shell .feed-paper{display:none;}
   html:not([data-live-rail="open"]) .pow-feed.live-shell .feed-rail,
   html:not([data-live-rail="open"]) .pow-feed.live-shell .feed-topstories{display:none;}
+}
+@media (min-width:${WIDE_RAIL_MIN}px){
+  html[data-live-rail="open"] .pow-feed.has-rail.live-shell .topbar{max-width:1346px;}
+  html[data-live-rail="open"] .pow-feed.has-rail.live-shell .feed-cols{
+    grid-template-columns:minmax(0,1fr) repeat(2,clamp(264px,21vw,290px));
+    max-width:1346px;margin:0 auto;}
+  html[data-live-rail="open"] .pow-feed.live-shell .feed-paper{display:block;}
 }
 /* The rails scroll independently but never show a scrollbar — on systems set
    to "always show scrollbars" (macOS with a mouse plugged in), the default
    gray gutter would slice between the columns. Wheel/trackpad still scrolls. */
-.pow-feed .feed-left,.pow-feed .feed-rail{scrollbar-width:none;}
-.pow-feed .feed-left::-webkit-scrollbar,.pow-feed .feed-rail::-webkit-scrollbar{display:none;}
+.pow-feed .feed-left,.pow-feed .feed-paper,.pow-feed .feed-rail{scrollbar-width:none;}
+.pow-feed .feed-left::-webkit-scrollbar,.pow-feed .feed-paper::-webkit-scrollbar,
+.pow-feed .feed-rail::-webkit-scrollbar{display:none;}
 
-/* ---- the front page (left rail): newspaper structure, terminal skin.
+/* ---- the front page (side column): newspaper structure, terminal skin.
    Type rule: serif = writing, mono = machinery, neon = money. Same 17px
    top margin arithmetic as .arail so all three column tops align — the
    sticky rail clamps to top:76px while .wrap's own natural (non-sticky)
@@ -1665,17 +1675,22 @@ html:not(.dark) .pow-feed .topbar{background:rgba(246,244,237,.85);}
 .pow-feed .np-rank:hover .np-rank-h{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px;}
 .pow-feed .np-rank-c{flex:none;font-size:10.5px;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap;}
 /* The opening lines under every headline (PAPER_PREVIEWS), in the two places with
-   room for them: a paper at least 460px wide (the two-column desktop — measured
-   off the paper itself, since the same list renders at several widths), and
+   room for them: a paper at least 460px wide (/paper on a desktop — measured off
+   the paper itself, since the same list renders at several widths), and
    everything below the desktop shell, where the Paper tab is the whole screen.
-   The exception is the ~315px rail of the three-column desktop, where 25
-   previews would bury the headlines. */
+   The exception is the slim desktop side column (~340px), where 25 previews
+   would bury the headlines. */
 .pow-feed .npaper{container:npaper / inline-size;}
 .pow-feed .np-rank-teaser{display:none;}
 @container npaper (min-width:460px){${PAPER_PREVIEWS}}
 @media (max-width:${DESKTOP_MIN - 1}px){${PAPER_PREVIEWS}
   /* A phone's lines are half as long, so it takes one more to say as much. */
   .pow-feed .npaper:not(.npaper-top) .np-rank-teaser{-webkit-line-clamp:4;}
+}
+/* In the slim side column only the top story keeps a preview, and a short one:
+   the column's job is headlines at a glance. */
+@media (min-width:${DESKTOP_MIN}px){${PAPER_ONE_EDGE}
+  .pow-feed .feed-paper .np-lead-teaser,.pow-article .art-paper .np-lead-teaser{-webkit-line-clamp:3;}
 }
 /* Entry (Latest) headline link wraps a block; teaser + button row when expanded. */
 .pow-feed .np-hl{display:block;text-decoration:none;}
@@ -1685,10 +1700,10 @@ html:not(.dark) .pow-feed .topbar{background:rgba(246,244,237,.85);}
 .pow-feed .np-sec.np-first{padding-top:4px;}
 
 /* ---- the front page, reflowed ABOVE the feed in the 1100–1279 gap band ----
-   The left rail (.feed-left) only appears at ≥WIDE_RAIL_MIN and the mobile
+   With the live rail open the front page only fits at ≥WIDE_RAIL_MIN, and the mobile
    bottom bar's "Paper" tab only <1100, leaving a band where a narrow desktop
    window sees no front page at all. This compact copy fills exactly that band
-   (hidden ≥WIDE_RAIL_MIN where the rail takes over, and <1100 where Paper
+   (hidden ≥WIDE_RAIL_MIN where the side column takes over, and <1100 where Paper
    does). Its matchMedia gate matches, so only one placement fetches. */
 .pow-feed .feed-topstories{display:none;margin-bottom:16px;}
 @media (min-width:1100px) and (max-width:${WIDE_RAIL_MIN - 1}px){

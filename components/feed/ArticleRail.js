@@ -1,6 +1,6 @@
 'use client'
 // =============================================================================
-//  ArticleRail.js — the front page rail (desktop left column, the mobile Paper
+//  ArticleRail.js — the front page rail (desktop side column, the mobile Paper
 //  tab, and the narrow-desktop reflow).
 //
 //  ONE filtered list of the top 25 stories. A dropdown picks the lens:
@@ -196,10 +196,10 @@ export default function ArticleRail({
   closedMinWidth = null,
   currentSlug = null,
   onOpenStory = null,
-  // 'rail' = the wide-desktop LEFT column (≥ minWidth); also the mobile Paper tab
+  // 'rail' = the desktop side column (≥ minWidth); also the mobile Paper tab
   // (rendered with minWidth=0 so it's always active + full width). 'top' = the
   // compact reflow in the 1100–1279 band while the live rail is open: neither the
-  // left rail nor the mobile Paper tab, so the front page would otherwise vanish.
+  // side column nor the mobile Paper tab, so the front page would otherwise vanish.
   variant = 'rail',
 }) {
   const [data, setData] = useState(null)
@@ -212,7 +212,7 @@ export default function ArticleRail({
 
   useEffect(() => {
     // Live rail closed → railMin is 1100, so 'top' asks for an empty range and
-    // never matches: the left rail already covers the whole band.
+    // never matches: the side column already covers the whole band.
     const query =
       variant === 'top'
         ? `(min-width: ${DESKTOP_MIN}px) and (max-width: ${railMin - 1}px)`

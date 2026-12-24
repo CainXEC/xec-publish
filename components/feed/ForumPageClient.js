@@ -191,9 +191,6 @@ export default function ForumPageClient({
       <FeedTopbar signedIn={signedIn} isAuthor={isAuthor} liveRail />
 
       <div className="feed-cols">
-        <aside className="feed-left" aria-label="The front page — long-form writing">
-          <ArticleRail closedMinWidth={DESKTOP_MIN} />
-        </aside>
         <main className="wrap" style={{ paddingTop: '28px' }}>
           <div className="forumhead">
             <Link href="/?tab=forums" className="forumhead-back">
@@ -300,6 +297,9 @@ export default function ForumPageClient({
             </div>
           ) : null}
         </main>
+        <aside className="feed-paper" aria-label="The front page — long-form writing">
+          <ArticleRail closedMinWidth={DESKTOP_MIN} />
+        </aside>
         <aside className="feed-rail" id="live-rail" aria-label="Live on-chain activity">
           <ActivityRail collapsible />
         </aside>
