@@ -3,7 +3,9 @@
 //  ArticleRail.js — the front page rail (desktop side column, the mobile Paper
 //  tab, and the narrow-desktop reflow).
 //
-//  ONE filtered list of the top 25 stories. A dropdown picks the lens:
+//  ONE filtered list of every story, 25 at a time: the next page loads as you
+//  near the end of the last, and the rail keeps your place while you move around
+//  the site (both in useArticleRail.js). A dropdown picks the lens:
 //    Most read · 24h / 7d / all time  → ranked by verified on-chain unlock
 //        volume over that window; an old/legacy piece unlocked a lot right now
 //        resurfaces regardless of age. #1 is the hero.
@@ -21,6 +23,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { WIDE_RAIL_MIN } from '@/components/feed/feedTheme'
+import { useArticleRail } from '@/components/feed/useArticleRail'
 import { DESKTOP_MIN } from '@/lib/liveRail'
 import { useLiveRailOpen } from '@/lib/useLiveRailOpen'
 import { articlePreview } from '@/lib/articlePreview'
@@ -34,8 +37,6 @@ const warm = (slug) => ({
   onPointerEnter: () => prefetchReader(slug),
   onPointerDown: () => prefetchReader(slug),
 })
-
-const REFRESH_MS = 5 * 60_000 // publishes are rare; the ticker announces them live
 
 // The filter lenses. `unlocksWhen` is the window a lens's unlock counts cover,
 // for the count's tooltip ('' = all time).
@@ -179,7 +180,7 @@ function StoryRow({ story, rank, now, onOpen, unlocksWhen }) {
       {...(open ? warm(story.slug) : {})}
       data-no-navprogress={open ? '' : undefined}
     >
-      <span className="np-rank-n">{rank}</span>
+      <span className={`np-rank-n${rank > 99 ? ' np-rank-long' : ''}`}>{rank}</span>
       <span className="np-rank-body">
         <span className="np-serif np-rank-h">{story.title}</span>
         <Byline story={story} unlocksWhen={unlocksWhen} />
@@ -202,12 +203,12 @@ export default function ArticleRail({
   // side column nor the mobile Paper tab, so the front page would otherwise vanish.
   variant = 'rail',
 }) {
-  const [data, setData] = useState(null)
-  const [range, setRange] = useState(DEFAULT_RANGE)
   // The front page only fetches where it can actually show — the rail above its
   // breakpoint, the compact reflow in the gap band below it.
   const [active, setActive] = useState(false)
   const liveRailOpen = useLiveRailOpen()
+  const { stories: loaded, range, changeRange, hasMore, more, loadMore, rootRef, moreRef } =
+    useArticleRail({ active, compact: variant === 'top', defaultRange: DEFAULT_RANGE })
   const railMin = closedMinWidth != null && !liveRailOpen ? closedMinWidth : minWidth
 
   useEffect(() => {
@@ -237,26 +238,6 @@ export default function ArticleRail({
       }
     : null
 
-  useEffect(() => {
-    if (!active) return
-    let alive = true
-    const load = async () => {
-      try {
-        const res = await fetch(`/api/articles/rail?range=${range}`, { cache: 'no-store' })
-        const j = await res.json()
-        if (alive && j.ok) setData(j)
-      } catch {
-        /* the rail just stays as it was */
-      }
-    }
-    void load()
-    const id = setInterval(load, REFRESH_MS)
-    return () => {
-      alive = false
-      clearInterval(id)
-    }
-  }, [active, range])
-
   // An article you've translated stays translated for you here too: show its
   // stored translated title in the rail. Read on mount and kept live.
   const [titleOverrides, setTitleOverrides] = useState({})
@@ -275,16 +256,11 @@ export default function ArticleRail({
     return t ? { ...s, title: t } : s
   }
 
-  const stories = (data?.stories ?? []).map(withTitle)
+  const stories = (loaded ?? []).map(withTitle)
   const unlocksWhen = RANGE_BY_KEY[range]?.unlocksWhen ?? ''
 
-  const onRangeChange = (e) => {
-    setRange(e.target.value)
-    setData(null) // show the skeleton instantly while the new lens loads
-  }
-
   const Filter = (
-    <select className="np-filter" value={range} onChange={onRangeChange} aria-label="Front page filter">
+    <select className="np-filter" value={range} onChange={(e) => changeRange(e.target.value)} aria-label="Front page filter">
       {RANGES.map((r) => (
         <option key={r.key} value={r.key}>
           {r.label}
@@ -292,6 +268,20 @@ export default function ArticleRail({
       ))}
     </select>
   )
+
+  // The end of the list: loads itself as it comes into view. It's a real button,
+  // so it still works if that doesn't fire, or to retry after a failed load.
+  const LoadMore = hasMore ? (
+    <div className="np-next" ref={moreRef}>
+      {more === 'loading' ? (
+        <span>Loading more…</span>
+      ) : (
+        <button type="button" onClick={() => void loadMore()}>
+          {more === 'failed' ? 'Couldn’t load more. Try again' : 'Load more'}
+        </button>
+      )}
+    </div>
+  ) : null
 
   // The list: hero (#1) + ranked rows. `compact` (the narrow reflow) shows a few
   // rows then tucks the rest behind a native <details> so it doesn't run long
@@ -323,7 +313,7 @@ export default function ArticleRail({
         {hiddenRest.length > 0 ? (
           <details className="np-more">
             <summary className="np-sec np-more-sum">
-              Show all {stories.length} <span className="np-more-n">(+{hiddenRest.length})</span>
+              More stories <span className="np-more-n">(+{hiddenRest.length})</span>
             </summary>
             <div className="np-more-body">
               {hiddenRest.map((s, i) => (
@@ -336,9 +326,12 @@ export default function ArticleRail({
                   unlocksWhen={unlocksWhen}
                 />
               ))}
+              {LoadMore}
             </div>
           </details>
-        ) : null}
+        ) : (
+          LoadMore
+        )}
       </>
     )
   }
@@ -348,7 +341,7 @@ export default function ArticleRail({
     : 'Nothing unlocked in this window yet — try “all time” or “Latest”.'
 
   const body =
-    data === null ? (
+    loaded === null ? (
       <p className="np-empty">Setting the type…</p>
     ) : stories.length === 0 ? (
       <p className="np-empty">{emptyNote}</p>
@@ -358,7 +351,7 @@ export default function ArticleRail({
 
   if (variant === 'top') {
     return (
-      <div className="npaper npaper-top">
+      <div className="npaper npaper-top" ref={rootRef}>
         <div className="np-mast">The front page</div>
         <div className="np-filterbar">{Filter}</div>
         {body}
@@ -370,7 +363,7 @@ export default function ArticleRail({
   }
 
   return (
-    <div className="npaper">
+    <div className="npaper" ref={rootRef}>
       <div className="np-mast">The front page</div>
       <FrontPageClock />
       <div className="np-filterbar">{Filter}</div>

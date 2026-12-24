@@ -1657,6 +1657,12 @@ html:not(.dark) .pow-feed .topbar{background:rgba(246,244,237,.85);}
 .pow-feed .np-foot{border-top:1px solid var(--line);margin-top:12px;padding-top:10px;
   font-size:10.5px;color:var(--dim);text-align:center;line-height:1.5;}
 .pow-feed .np-foot a{color:var(--cyan);}
+/* The end of the list while there's more to load. A fixed height, so swapping the
+   button for "Loading more…" doesn't nudge the column. */
+.pow-feed .np-next{display:flex;align-items:center;justify-content:center;height:44px;
+  font-size:11.5px;color:var(--dim);}
+.pow-feed .np-next button{background:none;border:0;padding:8px 12px;font:inherit;color:var(--dim);cursor:pointer;}
+.pow-feed .np-next button:hover{color:var(--neon);}
 .pow-feed .np-foot a:hover{border-bottom:1px solid var(--cyan);}
 /* the story currently being read (article page keeps this rail beside it) */
 .pow-feed .np-now,.pow-feed .np-entry.now .np-entry-h,.pow-feed .np-rank.now .np-rank-h{color:var(--neon);}
@@ -1669,6 +1675,9 @@ html:not(.dark) .pow-feed .topbar{background:rgba(246,244,237,.85);}
 .pow-feed .np-rank:last-child{border-bottom:none;}
 .pow-feed .np-rank-n{flex:none;min-width:13px;font-size:15px;font-weight:800;line-height:1.25;
   color:var(--neon);font-variant-numeric:tabular-nums;}
+/* Three digits, set to fit the two-digit slot (19px) so #100 on down keeps the
+   same text edge as the rest of the column. */
+.pow-feed .np-rank-n.np-rank-long{font-size:11px;letter-spacing:-.03em;}
 /* Wraps the headline (+ the byline, stacked beneath it) so the headline gets
    the row's full remaining width instead of sharing a line with a read
    count/byline off to the side. */
@@ -1693,6 +1702,10 @@ html:not(.dark) .pow-feed .topbar{background:rgba(246,244,237,.85);}
    the column's job is headlines at a glance. */
 @media (min-width:${DESKTOP_MIN}px){${PAPER_ONE_EDGE}
   .pow-feed .feed-paper .np-lead-teaser,.pow-article .art-paper .np-lead-teaser{-webkit-line-clamp:3;}
+  /* The list has no bottom to scroll to any more, so the invitation to write is
+     pinned to the bottom of the column instead of waiting at the end of it. */
+  .pow-feed .feed-paper .np-foot,.pow-article .art-paper .np-foot{position:sticky;bottom:0;
+    margin:0 -16px -12px;padding:10px 16px 12px;background:var(--panel2);border-radius:0 0 13px 13px;}
 }
 /* Entry (Latest) headline link wraps a block; teaser + button row when expanded. */
 .pow-feed .np-hl{display:block;text-decoration:none;}

@@ -14,6 +14,7 @@
 import { useRef, useState } from 'react'
 import PublishPaywallModal from '@/components/dashboard/PublishPaywallModal'
 import { publishDraftPost } from '@/app/dashboard/preview/[id]/actions'
+import { forgetRail } from '@/lib/articleRailMemory'
 
 export default function PreviewPublishControls({ postId, publishPaid }) {
   const [showModal, setShowModal] = useState(false)
@@ -25,6 +26,7 @@ export default function PreviewPublishControls({ postId, publishPaid }) {
 
   const submitPublish = () => {
     setPublishing(true)
+    forgetRail() // so the front page beside the live article lists it
     formRef.current?.requestSubmit()
   }
 

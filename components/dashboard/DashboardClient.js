@@ -16,6 +16,7 @@ import {
   sumAmountRowsByPostId,
 } from '@/lib/supabaseUnlockEarnings'
 import { deletePost } from '@/app/dashboard/deletePost'
+import { forgetRail } from '@/lib/articleRailMemory'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import Avatar from '@/components/Avatar'
 
@@ -583,6 +584,7 @@ export default function DashboardClient({
         return
       }
       setPosts((prev) => prev.filter((p) => p.id !== postId))
+      forgetRail() // or the front page would keep listing it
     } catch (err) {
       setDeleteError(
         err instanceof Error ? err.message : 'Something went wrong while deleting.',

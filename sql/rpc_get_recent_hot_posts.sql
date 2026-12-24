@@ -1,5 +1,9 @@
--- Top published posts by RECENT unlock volume — the discovery query behind the
--- front page's "Most Read this week" section (app/api/articles/rail/route.ts).
+-- Top published posts by RECENT unlock volume.
+--
+-- NO LONGER CALLED by the app (2026-12-24): the front page now ranks every
+-- published article with get_unlock_counts, so an old article resurfaces without
+-- a separate lookup (app/api/articles/rail/route.ts, lib/articleRailPaging.ts).
+-- Harmless to leave in the database. What follows is why it was written.
 --
 -- WHY THIS EXISTS: get_unlock_counts (sql/rpc_get_unlock_counts.sql) takes a
 -- KNOWN post_ids list and tallies unlocks for each. That can't resurface an OLD
