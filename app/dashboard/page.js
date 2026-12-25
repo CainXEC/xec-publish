@@ -3,6 +3,7 @@ import { adminDb } from '@/lib/db'
 import DashboardClient from '@/components/dashboard/DashboardClient'
 import { getAuthedAccount } from '@/lib/authHelpers'
 import { formatIdentity } from '@/lib/formatIdentity'
+import { avatarRef } from '@/lib/avatarRef'
 import { blockedAccountsForViewer } from '@/lib/feedBlocks'
 import { getCachedAccountFeedPage } from '@/lib/getFeed'
 
@@ -147,7 +148,7 @@ export default async function DashboardPage() {
       ? Promise.all([
           supabase
             .from('accounts')
-            .select('id, display_handle, handle_color, avatar_hash')
+            .select('id, display_handle, handle_color, avatar_hash, avatar_shape')
             .in('id', followAccountIds),
           supabase
             .from('account_addresses')
@@ -174,7 +175,7 @@ export default async function DashboardPage() {
         id: a.id,
         display: handle ? `@${handle}` : bare ? `${bare.slice(0, 10)}…${bare.slice(-4)}` : 'a reader',
         color: handle ? (a.handle_color ?? null) : null,
-        avatar: handle ? (a.avatar_hash ?? null) : null,
+        avatar: handle ? avatarRef(a) : null,
         href: handle
           ? `/@${encodeURIComponent(handle)}`
           : bare
@@ -251,7 +252,7 @@ export default async function DashboardPage() {
     <DashboardClient
       identity={identity}
       handleColor={acct.handle ? acct.handleColor : null}
-      avatar={acct.handle ? acct.avatar : null}
+      avatar={acct.handle ? avatarRef({ avatar_hash: acct.avatar, avatar_shape: acct.avatarShape }) : null}
       profileHref={profileHref}
       bio={author?.bio ?? ''}
       xecAddress={author?.xec_address ?? ''}

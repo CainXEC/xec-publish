@@ -11,6 +11,7 @@
 
 import { NextResponse } from 'next/server'
 import { adminDb } from '@/lib/db'
+import { avatarRef } from '@/lib/avatarRef'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -32,7 +33,7 @@ export async function GET(request) {
   // is already constrained to [A-Za-z0-9_] above (no `%`/`_`/`\` can slip through).
   const { data, error } = await supabase
     .from('accounts')
-    .select('display_handle, handle_color, avatar_hash')
+    .select('display_handle, handle_color, avatar_hash, avatar_shape')
     .not('display_handle', 'is', null)
     .ilike('display_handle', `${raw}%`)
     .order('display_handle', { ascending: true })
@@ -45,7 +46,7 @@ export async function GET(request) {
 
   const items = (data ?? [])
     .filter((r) => r.display_handle)
-    .map((r) => ({ handle: r.display_handle, color: r.handle_color ?? null, avatar: r.avatar_hash ?? null }))
+    .map((r) => ({ handle: r.display_handle, color: r.handle_color ?? null, avatar: avatarRef(r) }))
 
   return NextResponse.json({ ok: true, items })
 }

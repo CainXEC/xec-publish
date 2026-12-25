@@ -662,6 +662,8 @@ html:not(.dark) .pow-feed .poll-res.mine .poll-res-fill{background:rgba(18,112,6
 .pow-feed .repostedby-who{color:var(--hc,var(--dim));font-weight:600;transition:color .15s;}
 .pow-feed a.repostedby-who:hover{color:var(--cyan);}
 .pow-feed .postmeta{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;}
+/* Phones: tighter gaps, so a long handle with a picture still fits on one line. */
+@media (max-width:430px){.pow-feed .postmeta{column-gap:5px;}}
 /* Follow/block "+" menu sits right after the handle, pulled left out of the
    right-aligned .postactions cluster. */
 .pow-feed .postmeta > .postmenu{margin-left:0;}

@@ -9,6 +9,7 @@ import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { uploadPicture } from '@/components/feed/useComposerImages'
 import { PROFILE_PICTURE_XEC } from '@/lib/feedPricing'
 import { PROFILE_PICTURE_SIDE } from '@/lib/feedImages'
+import { AVATAR_RADIUS, AVATAR_SHAPES, avatarRef } from '@/lib/avatarRef'
 import { MAX_ZOOM, clampView, cropRect, initialView, panView } from '@/lib/cropSquare'
 import { prewarmPaymentWatch } from '@/lib/ecash/watchPaymentAddress'
 import { pollUntil } from '@/lib/ecash/pollUntil'
@@ -20,7 +21,8 @@ import {
 } from '@/lib/pendingProfilePicture'
 
 const PRICE = PROFILE_PICTURE_XEC.toLocaleString('en-US')
-const FRAME = 240 // the crop circle, in screen pixels
+const FRAME = 240 // the crop frame, in screen pixels
+const PREVIEW = 88 // the picture shown in this card, in screen pixels
 // Past this, a pending payment that still can't be found was never made.
 const ABANDON_AFTER_S = 15 * 60
 
@@ -37,12 +39,19 @@ async function askConfirm({ hash, since, txid }) {
 
 /**
  * Profile settings → Profile picture. Handle owners only (the server gates too).
- * Pick a photo → drag/zoom it inside the circle → it's uploaded and safety-checked
- * (free) → pay 1,000 XEC → it shows beside the name everywhere. Removing is free.
+ * Pick a photo → drag/zoom it inside the frame → it's uploaded and safety-checked
+ * (free) → pay 1,000 XEC → it shows beside the name everywhere. Removing is free, and
+ * so is the shape (circle or square): an account setting, saved the moment it's picked.
  */
-export default function ProfilePictureCard({ initialHash = null, handle = null, color = '' }) {
+export default function ProfilePictureCard({
+  initialHash = null,
+  initialShape = 'circle',
+  handle = null,
+  color = '',
+}) {
   const router = useRouter()
   const [current, setCurrent] = useState(initialHash)
+  const [shape, setShape] = useState(initialShape)
   // idle → crop → ready (uploaded + checked) → paying → idle
   const [phase, setPhase] = useState('idle')
   const [photo, setPhoto] = useState(null) // { url, el, w, h }
@@ -60,6 +69,7 @@ export default function ProfilePictureCard({ initialHash = null, handle = null, 
   const dragRef = useRef(null)
   // Blocks a double tap from starting two payments before `starting` re-renders.
   const payLockRef = useRef(false)
+  const shapeSavingRef = useRef(false)
 
   // Free the photo's object URL when it's replaced or the card goes away.
   useEffect(() => {
@@ -320,6 +330,57 @@ export default function ProfilePictureCard({ initialHash = null, handle = null, 
     }
   }, [confirmDialog, router])
 
+  const pickShape = useCallback(
+    async (next) => {
+      if (next === shape || shapeSavingRef.current) return
+      const before = shape
+      shapeSavingRef.current = true
+      setShape(next)
+      setNotice('')
+      try {
+        const res = await fetch('/api/profile/picture', {
+          method: 'PATCH',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ shape: next }),
+        })
+        const data = await res.json().catch(() => ({}))
+        if (!res.ok || !data.ok) {
+          setShape(before)
+          setNotice(data.error || 'Could not change the shape. Try again.')
+          return
+        }
+        window.dispatchEvent(new CustomEvent('sessionChanged'))
+        router.refresh()
+      } catch {
+        setShape(before)
+        setNotice('Network hiccup — try again.')
+      } finally {
+        shapeSavingRef.current = false
+      }
+    },
+    [shape, router],
+  )
+
+  const show = (hash) => avatarRef({ avatar_hash: hash, avatar_shape: shape })
+  const shapePicker = (
+    <fieldset className="ppic-shapes">
+      <legend>Shape</legend>
+      {AVATAR_SHAPES.map((s) => (
+        <label key={s} className={`ppic-shape${shape === s ? ' on' : ''}`}>
+          <input
+            type="radio"
+            name="ppic-shape"
+            value={s}
+            checked={shape === s}
+            onChange={() => void pickShape(s)}
+          />
+          <span className="ppic-shape-ic" style={{ borderRadius: AVATAR_RADIUS[s] }} aria-hidden />
+          {s === 'circle' ? 'Circle' : 'Square'}
+        </label>
+      ))}
+    </fieldset>
+  )
+
   const rect = photo && view ? cropRect(photo, view) : null
   const scale = rect ? FRAME / rect.side : 1
 
@@ -341,11 +402,11 @@ export default function ProfilePictureCard({ initialHash = null, handle = null, 
           {phase === 'idle' ? (
             <>
               <p className="prof-panel-sub">
-                Shows next to your name across the site. {PRICE} XEC each time you set one; removing it
-                is free.
+                Shows next to your name across the site. {PRICE} XEC each time you set one; changing
+                its shape or removing it is free.
               </p>
               <div className="ppic-row">
-                {current ? <Avatar hash={current} size={72} gap={0} /> : <span className="ppic-empty" aria-hidden />}
+                {current ? <Avatar picture={show(current)} size={PREVIEW} gap={0} /> : <span className="ppic-empty" aria-hidden />}
                 <button type="button" className="dashbtn" onClick={() => fileRef.current?.click()}>
                   {current ? 'Change picture' : 'Choose picture'}
                 </button>
@@ -355,14 +416,16 @@ export default function ProfilePictureCard({ initialHash = null, handle = null, 
                   </button>
                 ) : null}
               </div>
+              {current ? shapePicker : null}
             </>
           ) : null}
 
           {phase === 'crop' && rect ? (
             <>
-              <p className="prof-panel-sub">Drag to position it. Everyone sees what’s inside the circle.</p>
+              <p className="prof-panel-sub">Drag to position it. Everyone sees what’s inside the {shape}.</p>
               <div
                 className="ppic-frame"
+                style={{ borderRadius: AVATAR_RADIUS[shape] }}
                 role="group"
                 aria-label="Position your picture. Use the arrow keys to move it."
                 tabIndex={0}
@@ -396,6 +459,7 @@ export default function ProfilePictureCard({ initialHash = null, handle = null, 
                   onChange={(e) => setView((v) => clampView(photo, { ...v, zoom: Number(e.target.value) }))}
                 />
               </label>
+              {shapePicker}
               <div className="ppic-row">
                 <button type="button" className="dashbtn" onClick={() => void submitCrop()} disabled={uploading}>
                   {uploading ? 'Checking picture…' : 'Use this picture'}
@@ -411,12 +475,13 @@ export default function ProfilePictureCard({ initialHash = null, handle = null, 
             <>
               <p className="prof-panel-sub">This is how you’ll look.</p>
               <div className="ppic-row">
-                <Avatar hash={readyHash} size={72} gap={0} />
+                <Avatar picture={show(readyHash)} size={PREVIEW} gap={0} />
                 <span className="byline" style={color ? { '--hc': color } : undefined}>
-                  <Avatar hash={readyHash} />
+                  <Avatar picture={show(readyHash)} />
                   {handle}
                 </span>
               </div>
+              {shapePicker}
               <div className="ppic-row">
                 <button type="button" className="dashbtn ppic-pay" onClick={() => void startPayment()} disabled={starting}>
                   <EcashIcon size={15} />
@@ -493,13 +558,23 @@ export default function ProfilePictureCard({ initialHash = null, handle = null, 
 const CSS = `
 .pow-feed .ppic-row{display:flex;align-items:center;flex-wrap:wrap;gap:16px;margin-top:16px;}
 .pow-feed .ppic-link{color:var(--cyan);text-decoration:underline;}
-.pow-feed .ppic-empty{flex:none;width:72px;height:72px;border-radius:50%;border:1px dashed var(--line);background:var(--panel2);}
-.pow-feed .ppic-frame{position:relative;width:${FRAME}px;height:${FRAME}px;margin-top:16px;border-radius:50%;overflow:hidden;
+.pow-feed .ppic-empty{flex:none;width:${PREVIEW}px;height:${PREVIEW}px;border-radius:50%;border:1px dashed var(--line);background:var(--panel2);}
+.pow-feed .ppic-frame{position:relative;width:${FRAME}px;height:${FRAME}px;margin-top:16px;overflow:hidden;
   background:var(--panel2);box-shadow:0 0 0 2px var(--neon);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;}
 .pow-feed .ppic-frame:active{cursor:grabbing;}
 .pow-feed .ppic-frame:focus-visible{outline:2px solid var(--cyan);outline-offset:4px;}
 .pow-feed .ppic-frame img{position:absolute;left:0;top:0;max-width:none;transform-origin:0 0;pointer-events:none;}
 .pow-feed .ppic-zoom{display:flex;align-items:center;gap:12px;width:${FRAME}px;margin-top:16px;font-size:12px;color:var(--dim);}
 .pow-feed .ppic-zoom input{flex:1;min-width:0;accent-color:var(--neon);}
+.pow-feed .ppic-shapes{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:16px 0 0;padding:0;border:0;min-width:0;}
+.pow-feed .ppic-shapes legend{float:left;padding:0;margin-right:4px;font-size:12px;color:var(--dim);}
+.pow-feed .ppic-shape{position:relative;display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 14px;
+  border:1px solid var(--line);border-radius:8px;font-size:13px;color:var(--dim);cursor:pointer;}
+.pow-feed .ppic-shape input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;}
+.pow-feed .ppic-shape:hover,.pow-feed .ppic-shape.on{color:var(--text);}
+.pow-feed .ppic-shape.on{border-color:var(--neon);}
+.pow-feed .ppic-shape:has(:focus-visible){outline:2px solid var(--cyan);outline-offset:2px;}
+.pow-feed .ppic-shape-ic{width:14px;height:14px;border:1.5px solid currentColor;}
+.pow-feed .ppic-shape.on .ppic-shape-ic{color:var(--neon);background:currentColor;}
 .pow-feed .ppic-pay{display:inline-flex;align-items:center;gap:8px;}
 `

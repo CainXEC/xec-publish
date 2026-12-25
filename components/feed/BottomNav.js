@@ -215,7 +215,12 @@ export default function BottomNav() {
             onClick={t.href === '/login' ? () => armLoginLaunch() : undefined}
           >
             <span className="bn-ic" aria-hidden>
-              {t.href === '/dashboard' ? <Avatar hash={avatar} size={23} gap={0} fallback={t.icon} /> : t.icon}
+              {t.href === '/dashboard' ? (
+                // A little larger than the 23px icons; the margin keeps its label level.
+                <Avatar picture={avatar} size={27} gap={0} style={{ margin: '-2px' }} fallback={t.icon} />
+              ) : (
+                t.icon
+              )}
             </span>
             <span className="bn-l">{t.label}</span>
           </Link>

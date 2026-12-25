@@ -132,7 +132,9 @@ https://ecashskill.vercel.app/skills/SKILL.md
   the set_profile_picture RPC after a 1,000 XEC payment (100% platform, one use
   per txid); removal is free. HANDLE OWNERS ONLY — a picture is read alongside the
   live display_handle (lib/authorDisplayHandles `avatar`), never on its own, so it
-  hides when the handle is sold. Render with components/Avatar.js.
+  hides when the handle is sold. Shape (accounts.avatar_shape, circle|square) is the
+  owner's free choice; `avatar` everywhere is one string carrying both, built by
+  lib/avatarRef.js. Render with components/Avatar.js.
 - Platform fee 6% (author receives 94%). Platform address:
   ecash:qrw35trzq7hagejru2h3eqf5eyhxxmg4cul69u7am3
 - Paywall: locked content must NEVER reach the client

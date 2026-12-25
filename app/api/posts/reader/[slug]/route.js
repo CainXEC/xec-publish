@@ -79,7 +79,7 @@ export async function GET(_req, { params }) {
           author?.username?.trim() ||
           shortAddr,
         color: author?.handle_color ?? null,
-        avatar: author?.avatar_hash ?? null,
+        avatar: author?.avatar ?? null,
         // AI-operated author (authors.is_ai) — the pane byline wears [AI].
         isAi: author?.is_ai === true,
         // Payout address for the in-pane unlock's BIP21 — public by nature

@@ -32,6 +32,7 @@ export default function ProfileSettingsForm({
   initialBio,
   initialColor = '',
   initialAvatar = null,
+  initialAvatarShape = 'circle',
   handlesPromise,
   handleAddress = null,
   initialActiveTokenId = null,
@@ -217,7 +218,12 @@ export default function ProfileSettingsForm({
           />
         </Suspense>
 
-        <ProfilePictureCard initialHash={initialAvatar} handle={boundHandle} color={saved.color} />
+        <ProfilePictureCard
+          initialHash={initialAvatar}
+          initialShape={initialAvatarShape}
+          handle={boundHandle}
+          color={saved.color}
+        />
 
         <form onSubmit={handleSubmit}>
           <HandleColorPicker value={color} onChange={setColor} disabled={submitting} />

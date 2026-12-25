@@ -20,7 +20,7 @@ function QuotedByline({ identity, color, avatar }) {
   if (id.startsWith('@')) {
     return (
       <Link href={`/@${id.slice(1)}`} className="qbyline" style={color ? { '--hc': color } : undefined}>
-        <Avatar hash={avatar} size={20} gap={6} />
+        <Avatar picture={avatar} size={26} gap={7} />
         {id.slice(1)}
       </Link>
     )

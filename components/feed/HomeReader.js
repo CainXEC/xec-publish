@@ -233,7 +233,7 @@ export default function HomeReader({ slug, onClose, backLabel = '← Feed' }) {
                     }
                     style={d.author.color ? { '--hc': d.author.color } : undefined}
                   >
-                    {d.author.handle ? <Avatar hash={d.author.avatar} size={22} gap={6} /> : null}
+                    {d.author.handle ? <Avatar picture={d.author.avatar} size={30} gap={8} /> : null}
                     {d.author.handle ? `@${d.author.handle}` : d.author.name}
                   </Link>
                 ) : (

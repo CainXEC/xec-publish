@@ -3,6 +3,7 @@ export const runtime = 'nodejs'
 import { NextResponse } from 'next/server'
 import { verifyCookieValue } from '@/lib/cookieSigner'
 import { adminDb } from '@/lib/db'
+import { avatarRef } from '@/lib/avatarRef'
 import { getAuthedAccount } from '@/lib/authHelpers'
 import { accountUnlockAddressForms } from '@/lib/accountUnlockAddresses'
 
@@ -57,7 +58,7 @@ export async function GET(request, { params }) {
     const [{ data: accts }, { data: primaries }] = await Promise.all([
       supabase
         .from('accounts')
-        .select('id, display_handle, handle_color, avatar_hash, authors(is_ai)')
+        .select('id, display_handle, handle_color, avatar_hash, avatar_shape, authors(is_ai)')
         .in('id', accountIds),
       supabase
         .from('account_addresses')
@@ -70,7 +71,7 @@ export async function GET(request, { params }) {
       if (author?.is_ai === true) aiAccounts.add(a.id)
       if (a.display_handle) handleByAccount.set(a.id, a.display_handle)
       if (a.handle_color) colorByAccount.set(a.id, a.handle_color)
-      if (a.avatar_hash) avatarByAccount.set(a.id, a.avatar_hash)
+      if (a.avatar_hash) avatarByAccount.set(a.id, avatarRef(a))
     }
     for (const r of primaries ?? []) {
       if (!primaryByAccount.has(r.account_id)) primaryByAccount.set(r.account_id, r.address)

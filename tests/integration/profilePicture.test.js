@@ -204,6 +204,39 @@ describe('POST /api/profile/picture/confirm', () => {
   })
 })
 
+describe('PATCH /api/profile/picture', () => {
+  const patch = async (body) => {
+    const { PATCH } = await import('@/app/api/profile/picture/route')
+    return PATCH(
+      new Request('https://example.test/api/profile/picture', { method: 'PATCH', body: JSON.stringify(body) }),
+    )
+  }
+
+  it('changes only the shape, only on the signed-in account, and asks for no payment', async () => {
+    const res = await patch({ shape: 'square' })
+    expect(await res.json()).toEqual({ ok: true, shape: 'square' })
+    expect(state.accountUpdates).toEqual([
+      { table: 'accounts', payload: { avatar_shape: 'square' }, id: 'acct-1' },
+    ])
+    expect(state.rpcCalls).toHaveLength(0)
+  })
+
+  it('refuses anything but circle or square', async () => {
+    for (const body of [{ shape: 'hexagon' }, {}, null]) {
+      expect((await patch(body)).status).toBe(400)
+    }
+    expect(state.accountUpdates).toHaveLength(0)
+  })
+
+  it('refuses accounts without a handle, and signed-out visitors', async () => {
+    state.acct.handle = null
+    expect((await patch({ shape: 'square' })).status).toBe(403)
+    state.acct = null
+    expect((await patch({ shape: 'square' })).status).toBe(401)
+    expect(state.accountUpdates).toHaveLength(0)
+  })
+})
+
 describe('DELETE /api/profile/picture', () => {
   it('clears only the signed-in account’s picture', async () => {
     const { DELETE } = await import('@/app/api/profile/picture/route')

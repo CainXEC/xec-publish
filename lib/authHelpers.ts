@@ -34,6 +34,7 @@ export type AuthedAccount = {
   handle: string | null;
   handleColor: string | null; // chosen byline color, or null for the theme default
   avatar: string | null; // profile picture hash (accounts.avatar_hash) — SHOW it only when `handle` is set
+  avatarShape: "circle" | "square"; // how that picture is shown (accounts.avatar_shape)
   identity: string; // "@handle" if held, else the raw ecash address
 };
 
@@ -49,7 +50,7 @@ export async function getAuthedAccount(): Promise<AuthedAccount | null> {
   // account_addresses FK, instead of extra sequential queries.
   const { data: account } = await supabase
     .from("accounts")
-    .select("id, author_id, display_handle, handle_color, avatar_hash, active_handle_token_id, display_handle_checked_at, authors(is_admin, is_ai), account_addresses(address, is_primary)")
+    .select("id, author_id, display_handle, handle_color, avatar_hash, avatar_shape, active_handle_token_id, display_handle_checked_at, authors(is_admin, is_ai), account_addresses(address, is_primary)")
     .eq("id", claim.accountId)
     .maybeSingle();
   if (!account) return null;
@@ -91,6 +92,7 @@ export async function getAuthedAccount(): Promise<AuthedAccount | null> {
     handle,
     handleColor: account.handle_color ?? null,
     avatar: account.avatar_hash ?? null,
+    avatarShape: account.avatar_shape === "square" ? "square" : "circle",
     identity: formatIdentity(handle, address),
   };
 }

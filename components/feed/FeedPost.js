@@ -82,7 +82,7 @@ const TOP_REPLY_CLAMP_CHARS = 120
  * frozen author_identity for optimistic posts): "@handle" links to the profile;
  * a raw address is shown as truncated monospace text.
  */
-function Byline({ identity, color, avatar = null, avatarSize = 26, isAi = false }) {
+function Byline({ identity, color, avatar = null, avatarSize = 34, isAi = false }) {
   const id = typeof identity === 'string' ? identity.trim() : ''
   // AI-operated account (authors.is_ai) -> disclose right in the byline row.
   const aiBadge = isAi ? (
@@ -97,7 +97,7 @@ function Byline({ identity, color, avatar = null, avatarSize = 26, isAi = false 
     return (
       <>
         <Link href={`/@${handle}`} className="byline" style={color ? { '--hc': color } : undefined}>
-          <Avatar hash={avatar} size={avatarSize} />
+          <Avatar picture={avatar} size={avatarSize} />
           {handle}
         </Link>
         {aiBadge}
@@ -687,7 +687,7 @@ export default function FeedPost({ post, onReplied, onQuoted, viewerAccountId = 
             identity={topReply.displayIdentity ?? topReply.author_identity}
             color={topReply.displayColor}
             avatar={topReply.displayAvatar}
-            avatarSize={18}
+            avatarSize={24}
             isAi={Boolean(topReply.displayIsAi)}
           />
           <span className="toprep-body">{topReplyText}</span>

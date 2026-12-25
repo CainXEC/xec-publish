@@ -51,7 +51,7 @@ function CardByline({ identity, color, avatar }) {
   if (id.startsWith('@')) {
     return (
       <Link href={`/@${id.slice(1)}`} className="byline" style={color ? { '--hc': color } : undefined}>
-        <Avatar hash={avatar} size={22} gap={7} />
+        <Avatar picture={avatar} size={28} gap={8} />
         {id.slice(1)}
       </Link>
     )

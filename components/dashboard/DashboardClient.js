@@ -665,7 +665,7 @@ export default function DashboardClient({
                 href={profileHref}
                 style={identity?.startsWith('@') && handleColor ? { '--hc': handleColor } : undefined}
               >
-                <Avatar hash={avatar} size={34} gap={10} />
+                <Avatar picture={avatar} size={44} gap={12} />
                 {identity?.startsWith('@')
                   ? identity.slice(1)
                   : identity?.length <= 16
@@ -758,7 +758,7 @@ export default function DashboardClient({
                               className="dashfollow"
                               style={a.color ? { '--hc': a.color } : undefined}
                             >
-                              <Avatar hash={a.avatar} size={24} />
+                              <Avatar picture={a.avatar} size={30} />
                               {a.display}
                             </Link>
                           ) : (
