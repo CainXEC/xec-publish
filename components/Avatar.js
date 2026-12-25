@@ -1,8 +1,61 @@
 'use client'
 
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { HandleCardPreview } from '@/components/HandleCardImage'
 import { feedImageUrl } from '@/lib/feedImages'
 import { AVATAR_RADIUS, parseAvatarRef } from '@/lib/avatarRef'
+
+// The enlarged copy shown on hover. Pictures are stored 400px wide (the handle cards
+// are 1024), so this stays under that rather than matching the cards' 420.
+const PREVIEW_SIZE = 300
+// A picture sits on nearly every post, so a pointer merely passing over one (or a
+// feed scrolling by under a still pointer) must not flash a popup.
+const HOVER_DELAY_MS = 150
+
+/**
+ * Hovering a picture floats a larger copy of it, like the handle cards do.
+ *
+ * MOUSE ONLY, checked per event: pictures sit inside links, and iOS Safari swallows
+ * the first tap on a link whose hover handler changes the page.
+ */
+function useEnlarge(enabled) {
+  const [anchor, setAnchor] = useState(null)
+  const timer = useRef(null)
+
+  const hide = useCallback(() => {
+    clearTimeout(timer.current)
+    setAnchor(null)
+  }, [])
+
+  const enter = useCallback((e) => {
+    if (e.pointerType !== 'mouse') return
+    const el = e.currentTarget
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => {
+      const r = el.getBoundingClientRect()
+      if (r.width > 0) setAnchor({ el, cx: r.left + r.width / 2, top: r.top, bottom: r.bottom })
+    }, HOVER_DELAY_MS)
+  }, [])
+
+  useEffect(() => () => clearTimeout(timer.current), [])
+
+  // The popup is pinned to the screen, so it can't stay once its picture moves away.
+  useEffect(() => {
+    if (!anchor) return undefined
+    const onScroll = (e) => {
+      if (e.target.contains(anchor.el)) hide() // not some other pane's scrolling
+    }
+    window.addEventListener('scroll', onScroll, { capture: true, passive: true })
+    return () => window.removeEventListener('scroll', onScroll, { capture: true })
+  }, [anchor, hide])
+
+  return {
+    anchor,
+    // Pressing closes it too: the click may open something over a page that stays mounted.
+    handlers: enabled ? { onPointerEnter: enter, onPointerLeave: hide, onPointerDown: hide } : null,
+  }
+}
 
 /**
  * A profile picture: a small circle or square (its owner's choice) set just before a
@@ -13,13 +66,24 @@ import { AVATAR_RADIUS, parseAvatarRef } from '@/lib/avatarRef'
  * Callers pass the picture that came with the live handle (displayAvatar, `avatar` in
  * the handle maps — see lib/avatarRef); an account with no live handle never has one.
  *
+ * Hovering it shows it larger, captioned with `handle` (`enlarge={false}` to opt out).
+ *
  * Styled inline because it sits inside several separately-scoped themes (feed,
  * article, dashboard, search). Decorative: the name beside it is the label.
  */
-export default function Avatar({ picture, size = 34, gap = 9, style, fallback = null }) {
+export default function Avatar({
+  picture,
+  handle = null,
+  size = 34,
+  gap = 9,
+  style,
+  fallback = null,
+  enlarge = true,
+}) {
   const parsed = parseAvatarRef(picture)
   const hash = parsed?.hash ?? null
   const [brokenHash, setBrokenHash] = useState(null)
+  const { anchor, handlers } = useEnlarge(enlarge)
 
   // A server-rendered <img> can fail BEFORE React attaches onError, so look at the
   // element on mount. "Complete but empty" isn't proof (some browsers say that of a
@@ -35,31 +99,49 @@ export default function Avatar({ picture, size = 34, gap = 9, style, fallback = 
   )
 
   if (!hash || brokenHash === hash) return fallback
+  const src = feedImageUrl(hash)
+  const radius = AVATAR_RADIUS[parsed.shape]
+  const name = String(handle ?? '').replace(/^@/, '')
   return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      ref={check}
-      src={feedImageUrl(hash)}
-      alt=""
-      width={size}
-      height={size}
-      loading="lazy"
-      decoding="async"
-      className="pfp"
-      onError={() => setBrokenHash(hash)}
-      style={{
-        display: 'inline-block',
-        flex: 'none',
-        width: size,
-        height: size,
-        maxWidth: 'none',
-        marginRight: gap,
-        borderRadius: AVATAR_RADIUS[parsed.shape],
-        objectFit: 'cover',
-        verticalAlign: 'middle',
-        background: 'var(--panel2, rgba(127,127,127,.15))',
-        ...style,
-      }}
-    />
+    <>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        ref={check}
+        src={src}
+        alt=""
+        width={size}
+        height={size}
+        loading="lazy"
+        decoding="async"
+        className="pfp"
+        onError={() => setBrokenHash(hash)}
+        {...handlers}
+        style={{
+          display: 'inline-block',
+          flex: 'none',
+          width: size,
+          height: size,
+          maxWidth: 'none',
+          marginRight: gap,
+          borderRadius: radius,
+          objectFit: 'cover',
+          verticalAlign: 'middle',
+          background: 'var(--panel2, rgba(127,127,127,.15))',
+          ...style,
+        }}
+      />
+      {anchor
+        ? createPortal(
+            <HandleCardPreview
+              anchor={anchor}
+              src={src}
+              label={name ? `@${name}` : null}
+              size={PREVIEW_SIZE}
+              radius={radius}
+            />,
+            document.body,
+          )
+        : null}
+    </>
   )
 }

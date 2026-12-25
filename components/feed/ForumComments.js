@@ -43,7 +43,7 @@ function CommentByline({ identity, color, avatar }) {
   if (id.startsWith('@')) {
     return (
       <Link href={`/@${id.slice(1)}`} className="byline" style={color ? { '--hc': color } : undefined}>
-        <Avatar picture={avatar} size={28} gap={8} />
+        <Avatar picture={avatar} handle={id} size={28} gap={8} />
         {id.slice(1)}
       </Link>
     )

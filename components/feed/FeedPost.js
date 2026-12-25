@@ -97,7 +97,7 @@ function Byline({ identity, color, avatar = null, avatarSize = 34, isAi = false 
     return (
       <>
         <Link href={`/@${handle}`} className="byline" style={color ? { '--hc': color } : undefined}>
-          <Avatar picture={avatar} size={avatarSize} />
+          <Avatar picture={avatar} handle={handle} size={avatarSize} />
           {handle}
         </Link>
         {aiBadge}

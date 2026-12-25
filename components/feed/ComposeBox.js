@@ -794,7 +794,7 @@ export default function ComposeBox({
                     className="mentionsuggest-handle"
                     style={it.color ? { '--hc': it.color } : undefined}
                   >
-                    <Avatar picture={it.avatar} size={26} gap={8} />@{it.handle}
+                    <Avatar picture={it.avatar} enlarge={false} size={26} gap={8} />@{it.handle}
                   </span>
                 </button>
               </li>

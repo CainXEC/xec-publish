@@ -96,7 +96,7 @@ function ThreadByline({ identity, color = null, avatar = null }) {
         className="byline"
         style={color ? { '--hc': color } : undefined}
       >
-        <Avatar picture={avatar} />
+        <Avatar picture={avatar} handle={id} />
         {id.slice(1)}
       </Link>
     )

@@ -52,8 +52,8 @@ function fitPreview(requested: number, hasLabel = true): number {
 /**
  * The floating preview itself: a larger copy of the card art + the full
  * "@handle" label. Exported so surfaces with their own hover bookkeeping (the
- * handle carousel) can drop it into their existing portal instead of
- * reimplementing the popup. When `src` is omitted it degrades to a text-only
+ * handle carousel, profile pictures) can drop it into their existing portal
+ * instead of reimplementing the popup. When `src` is omitted it degrades to a text-only
  * chip (used for the carousel's non-card options like "Address"/"Buy").
  */
 export function HandleCardPreview({
@@ -62,6 +62,7 @@ export function HandleCardPreview({
   label,
   size: rawSize = PREVIEW_SIZE,
   center = null,
+  radius = 8,
 }: {
   anchor: CardAnchor
   src?: string | null
@@ -72,6 +73,8 @@ export function HandleCardPreview({
    *  desktop handle rail) where an anchor-positioned popup would spill over and
    *  cover the very strip it's previewing. */
   center?: { left: number; top: number; width: number; height: number } | null
+  /** Corner rounding of the art — a round profile picture stays round enlarged. */
+  radius?: number | string
 }) {
   if (typeof window === 'undefined') return null
 
@@ -157,7 +160,7 @@ export function HandleCardPreview({
             height: size,
             maxWidth: 'none',
             maxHeight: 'none',
-            borderRadius: 8,
+            borderRadius: radius,
             display: 'block',
           }}
         />

@@ -406,7 +406,7 @@ export default function ProfilePictureCard({
                 its shape or removing it is free.
               </p>
               <div className="ppic-row">
-                {current ? <Avatar picture={show(current)} size={PREVIEW} gap={0} /> : <span className="ppic-empty" aria-hidden />}
+                {current ? <Avatar picture={show(current)} handle={handle} size={PREVIEW} gap={0} /> : <span className="ppic-empty" aria-hidden />}
                 <button type="button" className="dashbtn" onClick={() => fileRef.current?.click()}>
                   {current ? 'Change picture' : 'Choose picture'}
                 </button>
@@ -475,9 +475,9 @@ export default function ProfilePictureCard({
             <>
               <p className="prof-panel-sub">This is how you’ll look.</p>
               <div className="ppic-row">
-                <Avatar picture={show(readyHash)} size={PREVIEW} gap={0} />
+                <Avatar picture={show(readyHash)} handle={handle} size={PREVIEW} gap={0} />
                 <span className="byline" style={color ? { '--hc': color } : undefined}>
-                  <Avatar picture={show(readyHash)} />
+                  <Avatar picture={show(readyHash)} handle={handle} />
                   {handle}
                 </span>
               </div>

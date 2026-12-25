@@ -106,7 +106,7 @@ function PostRow({ r }) {
           className="srch-byline"
           style={r.identityColor ? { '--hc': r.identityColor } : undefined}
         >
-          <Avatar picture={r.identityAvatar} size={28} gap={8} />
+          <Avatar picture={r.identityAvatar} handle={r.identity} size={28} gap={8} />
           {r.identity?.startsWith('@') ? r.identity : shortAddress(r.identity)}
         </span>
         <span>{fmtDate(r.createdAt)}</span>
@@ -124,7 +124,7 @@ function PersonRow({ r }) {
         className={r.handle ? 'srch-handle' : 'srch-addr'}
         style={r.handle && r.handleColor ? { '--hc': r.handleColor } : undefined}
       >
-        {r.handle ? <Avatar picture={r.avatar} size={42} gap={12} /> : null}
+        {r.handle ? <Avatar picture={r.avatar} handle={r.handle} size={42} gap={12} /> : null}
         {label}
       </span>
     </Link>

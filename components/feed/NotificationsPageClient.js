@@ -31,7 +31,7 @@ function ActorName({ n }) {
       className="notifpage-name"
       style={isHandle && n.actor_color ? { '--hc': n.actor_color } : undefined}
     >
-      {isHandle ? <Avatar picture={n.actor_avatar} size={28} gap={8} /> : null}
+      {isHandle ? <Avatar picture={n.actor_avatar} handle={n.actor_identity} size={28} gap={8} /> : null}
       {actorLabel(n.actor_identity)}
     </strong>
   )

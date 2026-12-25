@@ -922,7 +922,7 @@ export default function PostPageClient({
                   }
                 >
                   {author?.display_handle?.trim() ? (
-                    <Avatar picture={author.avatar} size={36} />
+                    <Avatar picture={author.avatar} handle={author.display_handle} size={36} />
                   ) : null}
                   {author?.display_handle?.trim() ||
                     (authorXecAddress

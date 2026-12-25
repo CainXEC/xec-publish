@@ -803,7 +803,7 @@ export default function ArticleComments({ postId, canComment, me, isAuthorSessio
                   <div>
                     {profileTo ? (
                       <Link href={profileTo} className="commentaddr" style={bylineStyle}>
-                        <Avatar picture={comment.deleted ? null : comment.avatar} size={30} />
+                        <Avatar picture={comment.deleted ? null : comment.avatar} handle={byline} size={30} />
                         {truncateIdentity(byline)}
                       </Link>
                     ) : (

@@ -217,7 +217,7 @@ export default function BottomNav() {
             <span className="bn-ic" aria-hidden>
               {t.href === '/dashboard' ? (
                 // A little larger than the 23px icons; the margin keeps its label level.
-                <Avatar picture={avatar} size={27} gap={0} style={{ margin: '-2px' }} fallback={t.icon} />
+                <Avatar picture={avatar} enlarge={false} size={27} gap={0} style={{ margin: '-2px' }} fallback={t.icon} />
               ) : (
                 t.icon
               )}

@@ -591,7 +591,7 @@ export default function AuthorProfilePageClient({
         <div style={readerSlug ? { display: 'none' } : undefined}>
         <header className="profhead">
           {!isAddressIdentity && avatar ? (
-            <Avatar picture={avatar} size={116} gap={0} style={{ display: 'block', margin: '0 0 14px' }} />
+            <Avatar picture={avatar} handle={identity} size={116} gap={0} style={{ display: 'block', margin: '0 0 14px' }} />
           ) : null}
           <h1
             className={`profname${isAddressIdentity ? ' isaddr' : ''}`}
