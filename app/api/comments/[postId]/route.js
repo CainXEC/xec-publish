@@ -6,8 +6,12 @@ import { adminDb } from '@/lib/db'
 import { avatarRef } from '@/lib/avatarRef'
 import { getAuthedAccount } from '@/lib/authHelpers'
 import { accountUnlockAddressForms } from '@/lib/accountUnlockAddresses'
+import { verifyPostReaderEntitlement } from '@/lib/verifyPostReaderEntitlement'
 
 const supabase = adminDb()
+
+// What GET sends depends on who is asking.
+const NO_STORE = { 'Cache-Control': 'private, no-store' }
 
 /** Is this session the author of the post, or an admin? */
 async function isAuthorOrAdmin(acct, postId, supabaseService) {
@@ -24,18 +28,52 @@ async function isAuthorOrAdmin(acct, postId, supabaseService) {
   return Boolean(ownedPost)
 }
 
+/** May this request read the post's comments? The article body's own check, so
+ *  the two can never disagree: its author, or anyone who unlocked it (admins
+ *  included — nobody is exempt from the paywall). Throws if the post can't be
+ *  looked up, so a database hiccup never tells a paid reader to pay again. */
+async function canReadComments(request, postId) {
+  const { data: post, error } = await supabase
+    .from('posts')
+    .select('author_id')
+    .eq('id', postId)
+    .maybeSingle()
+  if (error) throw new Error(error.message)
+  if (!post) return false
+  return verifyPostReaderEntitlement(postId, post.author_id, request.cookies)
+}
+
 export async function GET(request, { params }) {
   const { postId } = await params
   if (!postId) {
     return NextResponse.json({ error: 'Missing postId' }, { status: 400 })
   }
 
-  const { data, error } = await supabase
-    .from('comments')
-    .select('id, txid, action, parent_id, parent_txid, payer_address, author_account_id, author_identity, content, created_at, deleted_at')
-    .eq('post_id', postId)
-    .order('created_at', { ascending: true })
+  // Comments are part of what an unlock buys ("Unlock comments"), so they are
+  // held back here, not just hidden by the page. Both run at once so paid readers
+  // don't wait for one and then the other. How MANY there are stays public
+  // (/api/comments/count).
+  const [mayRead, { data, error }] = await Promise.all([
+    canReadComments(request, postId).catch((e) => {
+      console.error('[comments] reader check failed', e)
+      return null
+    }),
+    supabase
+      .from('comments')
+      .select('id, txid, action, parent_id, parent_txid, payer_address, author_account_id, author_identity, content, created_at, deleted_at')
+      .eq('post_id', postId)
+      .order('created_at', { ascending: true }),
+  ])
 
+  if (mayRead === null) {
+    return NextResponse.json({ error: 'Could not load comments.' }, { status: 500 })
+  }
+  if (!mayRead) {
+    return NextResponse.json(
+      { error: 'Unlock this article to read its comments.' },
+      { status: 403, headers: NO_STORE },
+    )
+  }
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 })
   }
@@ -139,7 +177,7 @@ export async function GET(request, { params }) {
       : { ...rest, isAi, color, avatar, author_identity, reactionCounts, reactedByViewer, deleted: false }
   })
 
-  return NextResponse.json({ comments })
+  return NextResponse.json({ comments }, { headers: NO_STORE })
 }
 
 /**
