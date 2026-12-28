@@ -376,10 +376,12 @@ export default function AuthorProfilePageClient({
 
   const openStory = useCallback((slug) => {
     if (!slug) return
-    profScrollRef.current = window.scrollY
+    // Remember the profile's place on the way in, not when one story leads to
+    // another inside the pane.
+    if (!readerSlug) profScrollRef.current = window.scrollY
     setReaderSlug(slug)
     window.scrollTo(0, 0)
-  }, [])
+  }, [readerSlug])
 
   const closeReader = useCallback(() => {
     setReaderSlug(null)
@@ -586,7 +588,13 @@ export default function AuthorProfilePageClient({
           over the rail — see HandleCarousel.js's showTip. */}
       <main className="wrap" data-middle-pane style={{ paddingTop: '28px' }}>
         {readerSlug ? (
-          <HomeReader slug={readerSlug} onClose={closeReader} backLabel="← Profile" />
+          <HomeReader
+            key={readerSlug}
+            slug={readerSlug}
+            onClose={closeReader}
+            onOpenStory={openStory}
+            backLabel="← Profile"
+          />
         ) : null}
         <div style={readerSlug ? { display: 'none' } : undefined}>
         <header className="profhead">

@@ -16,8 +16,9 @@ export const RAIL_PAGE_SIZE = 25;
 export type RailRange = "24h" | "7d" | "all" | "latest";
 
 /** One article in the index. `at` is publication time in ms; `count` is unlocks
- *  over the lens's window ('latest' doesn't rank by it and leaves it 0). */
-export type RailEntry = { id: string; at: number; count: number };
+ *  over the lens's window ('latest' doesn't rank by it and leaves it 0); `by` is
+ *  its author_id. */
+export type RailEntry = { id: string; at: number; count: number; by?: string | null };
 
 /** Newest first; the most-read lenses put unlocks ahead of that. The id settles
  *  exact ties so the order is total — a cursor needs that to be unambiguous. */

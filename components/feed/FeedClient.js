@@ -610,7 +610,7 @@ export default function FeedClient({
       </aside>
       <main className="wrap feed-main">
         {pane?.kind === 'article' ? (
-          <HomeReader key={pane.slug} slug={pane.slug} onClose={closeReader} />
+          <HomeReader key={pane.slug} slug={pane.slug} onClose={closeReader} onOpenStory={openStory} />
         ) : null}
         {pane?.kind === 'thread' ? (
           <ThreadPane

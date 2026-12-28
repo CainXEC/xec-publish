@@ -1817,13 +1817,14 @@ html:not(.dark) .pow-feed .topbar{background:rgba(246,244,237,.85);}
    on the same hue; no --hc (address byline) inherits the meta color. */
 html:not(.dark) .pow-feed .hr-author{color:color-mix(in oklab, var(--hc) 58%, #000);}
 .pow-feed .hr-paywall{border:1px solid var(--line);border-radius:12px;padding:20px 16px;margin-top:26px;text-align:center;}
-.pow-feed .hr-lockline{font-size:12.5px;color:var(--dim);margin:0 0 12px;}
+.pow-feed .hr-lockline{font-size:13.5px;color:var(--dim);margin:0 0 12px;}
 .pow-feed .hr-unlock{display:inline-block;border:1px solid var(--neon);color:var(--neon);border-radius:9px;
   padding:11px 24px;font-size:13px;font-weight:700;letter-spacing:.05em;background:transparent;
   font-family:inherit;cursor:pointer;
   transition:background .15s,color .15s,box-shadow .15s;}
 .pow-feed .hr-unlock:hover{background:var(--neon);color:#04120c;box-shadow:0 0 22px rgba(0,255,156,.4);}
-.pow-feed .hr-note{font-size:10.5px;color:var(--dim);margin:11px 0 0;line-height:1.5;}
+.pow-feed .hr-usd{display:inline-block;font-weight:500;letter-spacing:0;white-space:nowrap;}
+.pow-feed .hr-note{font-size:12px;color:var(--dim);margin:11px 0 0;line-height:1.5;}
 /* comments inside the reading pane (entitled readers only) */
 .pow-feed .hr-comments{border-top:1px solid var(--line);margin-top:30px;padding-top:18px;text-align:left;}
 .pow-feed .hr-comments-title{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--neon);margin:0;}

@@ -69,7 +69,7 @@ export default function WriteReaderPreview({
     }
   }, [body])
 
-  // Live XEC→USD from /api/xec-price (cached 60s server-side). Null until it
+  // Live XEC→USD from /api/xec-price (cached server-side). Null until it
   // loads or if it fails — the $ values just don't show in that case.
   const [usdPerXec, setUsdPerXec] = useState(null)
   useEffect(() => {

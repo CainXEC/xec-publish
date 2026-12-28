@@ -4,7 +4,7 @@ import { revalidateTag } from 'next/cache'
 import { adminDb } from '@/lib/db'
 import { getAuthedAccount } from '@/lib/authHelpers'
 import { savePostCore } from '@/lib/savePostCore'
-import { ARTICLES_RAIL_CACHE_TAG } from '@/app/api/articles/rail/route'
+import { ARTICLES_RAIL_CACHE_TAG } from '@/lib/articleRail'
 
 /**
  * Create or update a post the current author owns. Authorization is the wallet

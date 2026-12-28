@@ -30,6 +30,8 @@ import { actorLabel, timeAgo } from '@/lib/notifFormat'
 import { profileHrefForIdentity } from '@/lib/contentLinks'
 import ArticleProse from '@/components/ArticleProse'
 import Avatar from '@/components/Avatar'
+import MoreStories from '@/components/MoreStories'
+import RoughUsd from '@/components/RoughUsd'
 
 // Server and client must render the SAME text on first paint, or React throws
 // a hydration mismatch (#418): the server runs in UTC, the browser in the
@@ -49,6 +51,19 @@ function formatArticlePublishedDate(iso, localZone = false) {
     minute: '2-digit',
     timeZone: localZone ? undefined : 'UTC',
     timeZoneName: 'short',
+  })
+}
+
+/** Just the day, for the byline (the full timestamp is its tooltip). Same UTC-first
+ *  rule as above. */
+function formatArticleDay(iso, localZone = false) {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  return d.toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    timeZone: localZone ? undefined : 'UTC',
   })
 }
 
@@ -803,7 +818,16 @@ export default function PostPageClient({
   }
 
   const articleDateIso = post.published_at ?? post.created_at
-  const previewReadTimeLabel = formatReadingTimeLabel(post.reading_time_minutes)
+  const readTimeLabel = formatReadingTimeLabel(post.reading_time_minutes)
+  const authorHandle = author?.display_handle?.trim()
+  const authorPicture = authorHandle ? author.avatar : null
+  const authorHref = authorHandle
+    ? `/@${encodeURIComponent(authorHandle)}`
+    : authorXecAddress
+      ? `/@${encodeURIComponent(authorXecAddress)}`
+      : author?.username?.trim()
+        ? `/u/${encodeURIComponent(author.username.trim())}`
+        : null
   const canViewFullPost = unlocked || isAuthorSession
   // Paint from the SERVER's entitlement immediately — the SSR body already
   // reflects the same cookie the initial client re-check reads, so gating the
@@ -821,7 +845,7 @@ export default function PostPageClient({
   // plainly instead of promising "the rest of the story".
   const commentsOnlyUnlock = !hasLockedContent
   const paywallCard = (
-    <div className="hr-paywall">
+    <div className="hr-paywall" id="unlock">
       <p className="hr-lockline">
         {commentsOnlyUnlock
           ? "You've read the entire story."
@@ -853,6 +877,7 @@ export default function PostPageClient({
             onClick={handlePayToUnlock}
           >
             {commentsOnlyUnlock ? 'Unlock comments' : 'Unlock'} · {unlockPriceLabel} XEC
+            <RoughUsd xec={priceXec} />
           </button>
           <p className="hr-note">
             {commentsOnlyUnlock
@@ -890,157 +915,158 @@ export default function PostPageClient({
       <main className="wrap">
         <article className="article">
           <h1 className="arttitle">{tr?.title ?? post.title}</h1>
-          <p className="artbyline">
-            <span>By</span>
-            {/* Byline = the account's live display identity, matching the rest
-                of the site: bound handle, else the raw eCash address (shortened).
-                The legacy authors.username is a LAST resort only for a walletless
-                legacy import — never shown when the author has an address, so a
-                wallet author with no handle reads as their address, not a stale
-                imported name. The /@identifier route resolves handles AND bare
-                addresses. */}
-            {author?.display_handle?.trim() || authorXecAddress || author?.username?.trim() ? (
-              <>
-                <Link
-                  href={
-                    author?.display_handle?.trim()
-                      ? `/@${encodeURIComponent(author.display_handle.trim())}`
-                      : authorXecAddress
-                        ? `/@${encodeURIComponent(authorXecAddress)}`
-                        : `/u/${encodeURIComponent(author.username.trim())}`
-                  }
-                  className="bylink"
-                  title={
-                    !author?.display_handle?.trim() && authorXecAddress
-                      ? `ecash:${authorXecAddress}`
-                      : undefined
-                  }
-                  style={
-                    author?.display_handle?.trim() && author?.handle_color
-                      ? { '--hc': author.handle_color }
-                      : undefined
-                  }
-                >
-                  {author?.display_handle?.trim() ? (
-                    <Avatar picture={author.avatar} handle={author.display_handle} size={36} />
-                  ) : null}
-                  {author?.display_handle?.trim() ||
-                    (authorXecAddress
-                      ? `${authorXecAddress.slice(0, 8)}…${authorXecAddress.slice(-4)}`
-                      : author?.username?.trim())}
-                </Link>
-                {author?.is_ai ? (
-                  <span className="aibadge" title="AI-operated account">
-                    [AI]
-                  </span>
-                ) : null}
-                {me?.accountId && authorAccountId && !isAuthorSession ? (
-                  <button
-                    type="button"
-                    title={isFollowingAuthor ? undefined : 'Follow'}
-                    aria-label={isFollowingAuthor ? 'Following author' : 'Follow author'}
-                    onClick={() => void handleFollowAuthor()}
-                    disabled={followAuthorBusy}
-                    className={`followbtn${isFollowingAuthor ? ' on' : ''}`}
-                  >
-                    {followAuthorBusy ? (
-                      '…'
-                    ) : isFollowingAuthor ? (
-                      <span aria-hidden>✓</span>
-                    ) : (
-                      <span aria-hidden>+</span>
-                    )}
-                  </button>
-                ) : null}
-              </>
-            ) : (
-              <span>Unknown author</span>
-            )}
-          </p>
-          {articleDateIso ? (
-            <p className="artdate">
-              <time dateTime={articleDateIso} suppressHydrationWarning>
-                {formatArticlePublishedDate(articleDateIso, mounted)}
-              </time>
-            </p>
-          ) : null}
-          <div className="share">
-            <button
-              type="button"
-              onClick={handleSharePow}
-              className="sharebtn sharebtn-pow"
-              aria-label="Share to Proof of Writing"
-              title="Share to Proof of Writing"
-            >
-              <span className="sharebtn-pmark" aria-hidden="true">
-                P
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleCopyArticleLink()}
-              className="sharebtn"
-            >
-              Copy Link
-            </button>
-            {copiedShareLink ? <span className="copied">Copied!</span> : null}
-          </div>
-          <div className="artmeta">
-            {post.reading_time_minutes ? (
-              <span className="metaitem">{post.reading_time_minutes} min read</span>
+          <div className="artwho">
+            {authorPicture ? (
+              // The name beside it is the same link, so this one stays out of the
+              // tab order and off screen readers.
+              <Link href={authorHref} className="artwho-pic" tabIndex={-1} aria-hidden="true">
+                <Avatar picture={authorPicture} handle={authorHandle} size={42} gap={0} />
+              </Link>
             ) : null}
-            <span className="metaitem">
-              🏷️ <span>{priceXec > 0 ? `${formatXec(priceXec)} XEC` : 'Free'}</span>
-            </span>
-            {/* The author can tap the unlock count to see WHO unlocked; every
-                other reader just sees the number. */}
-            {isAuthorSession ? (
+            <div className="artwho-text">
+              <p className="artbyline">
+                {authorPicture ? null : <span>By</span>}
+                {/* Byline = the account's live display identity, matching the rest
+                    of the site: bound handle, else the raw eCash address (shortened).
+                    The legacy authors.username is a LAST resort only for a walletless
+                    legacy import — never shown when the author has an address, so a
+                    wallet author with no handle reads as their address, not a stale
+                    imported name. The /@identifier route resolves handles AND bare
+                    addresses. */}
+                {authorHref ? (
+                  <>
+                    <Link
+                      href={authorHref}
+                      className="bylink"
+                      title={
+                        !authorHandle && authorXecAddress
+                          ? `ecash:${authorXecAddress}`
+                          : undefined
+                      }
+                      style={
+                        authorHandle && author?.handle_color
+                          ? { '--hc': author.handle_color }
+                          : undefined
+                      }
+                    >
+                      {authorHandle ||
+                        (authorXecAddress
+                          ? `${authorXecAddress.slice(0, 8)}…${authorXecAddress.slice(-4)}`
+                          : author?.username?.trim())}
+                    </Link>
+                    {author?.is_ai ? (
+                      <span className="aibadge" title="AI-operated account">
+                        [AI]
+                      </span>
+                    ) : null}
+                    {me?.accountId && authorAccountId && !isAuthorSession ? (
+                      <button
+                        type="button"
+                        title={isFollowingAuthor ? undefined : 'Follow'}
+                        aria-label={isFollowingAuthor ? 'Following author' : 'Follow author'}
+                        onClick={() => void handleFollowAuthor()}
+                        disabled={followAuthorBusy}
+                        className={`followbtn${isFollowingAuthor ? ' on' : ''}`}
+                      >
+                        {followAuthorBusy ? (
+                          '…'
+                        ) : isFollowingAuthor ? (
+                          <span aria-hidden>✓</span>
+                        ) : (
+                          <span aria-hidden>+</span>
+                        )}
+                      </button>
+                    ) : null}
+                  </>
+                ) : (
+                  <span>Unknown author</span>
+                )}
+              </p>
+              <p className="artfacts">
+                {articleDateIso ? (
+                  <time
+                    dateTime={articleDateIso}
+                    title={formatArticlePublishedDate(articleDateIso, mounted)}
+                    suppressHydrationWarning
+                  >
+                    {formatArticleDay(articleDateIso, mounted)}
+                  </time>
+                ) : null}
+                {readTimeLabel ? <span>{readTimeLabel}</span> : null}
+                <span>{priceXec > 0 ? `${formatXec(priceXec)} XEC` : 'Free'}</span>
+              </p>
+            </div>
+          </div>
+
+          <div className="artbar">
+            <div className="artbar-group">
+              {/* The author can tap the unlock count to see WHO unlocked; every
+                  other reader just sees the number. */}
+              {isAuthorSession ? (
+                <button
+                  type="button"
+                  className="metaitem unlockers-toggle"
+                  onClick={toggleUnlockers}
+                  aria-expanded={unlockersOpen}
+                  title="See who unlocked this article"
+                >
+                  🔓 <span>{unlockCount ?? '–'}</span>
+                  <span className="unlockers-caret" aria-hidden>
+                    {unlockersOpen ? '▲' : '▼'}
+                  </span>
+                </button>
+              ) : (
+                <span className="metaitem" title="Unlocks">
+                  🔓 <span>{unlockCount ?? '–'}</span>
+                </span>
+              )}
+
+              {/* Comments only exist on the page once it's unlocked; until then
+                  this goes to the button that opens them. */}
               <button
                 type="button"
-                className="metaitem unlockers-toggle"
-                onClick={toggleUnlockers}
-                aria-expanded={unlockersOpen}
-                title="See who unlocked this article"
+                onClick={() =>
+                  (
+                    document.getElementById('comments') ?? document.getElementById('unlock')
+                  )?.scrollIntoView({ behavior: 'smooth', block: canViewFullPost ? 'start' : 'center' })
+                }
+                className="metaitem"
+                title="Comments"
               >
-                🔓 <span>{unlockCount ?? '–'}</span>
-                <span className="unlockers-caret" aria-hidden>
-                  {unlockersOpen ? '▲' : '▼'}
-                </span>
+                💬 <span>{commentCount ?? '–'}</span>
               </button>
-            ) : (
-              <span className="metaitem">
-                🔓 <span>{unlockCount ?? '–'}</span>
-              </span>
-            )}
 
-            <button
-              type="button"
-              onClick={() =>
-                document.getElementById('comments')?.scrollIntoView({ behavior: 'smooth' })
-              }
-              className="metaitem"
-            >
-              💬 <span>{commentCount ?? '–'}</span>
-            </button>
-
-            <TranslateButton
-              kind="article"
-              id={slug}
-              onTranslated={setTr}
-              onShowOriginal={() => setTr(null)}
-              className="metaitem"
-            />
-            {/* Re-translating the full body after an unlock (see the effect above) —
-                TranslateButton's own "Translating…" caption doesn't cover this path
-                since it bypasses TranslateButton's interactive flow entirely; reuse
-                its exact markup/classes so it reads identically. No .metaitem here:
-                .artmeta's own flex gap already spaces it, and .metaitem's font:inherit
-                would otherwise fight .tb-loading's font-size via higher specificity. */}
-            {retranslating ? (
-              <span className="tb-loading" role="status" aria-live="polite">
-                Translating<span className="tb-dots" aria-hidden="true" />
-              </span>
-            ) : null}
+              <TranslateButton
+                kind="article"
+                id={slug}
+                onTranslated={setTr}
+                onShowOriginal={() => setTr(null)}
+                className="metaitem"
+              />
+              {/* Re-translating the full body after an unlock (see the effect above) —
+                  TranslateButton's own "Translating…" caption doesn't cover this path
+                  since it bypasses TranslateButton's interactive flow entirely; reuse
+                  its exact markup/classes so it reads identically. No .metaitem here:
+                  .artbar-group's own flex gap already spaces it, and .metaitem's font:inherit
+                  would otherwise fight .tb-loading's font-size via higher specificity. */}
+              {retranslating ? (
+                <span className="tb-loading" role="status" aria-live="polite">
+                  Translating<span className="tb-dots" aria-hidden="true" />
+                </span>
+              ) : null}
+            </div>
+            <div className="artbar-group">
+              <button type="button" onClick={handleSharePow} className="metaitem">
+                Share to feed
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleCopyArticleLink()}
+                className={`metaitem${copiedShareLink ? ' copied' : ''}`}
+              >
+                {copiedShareLink ? 'Copied ✓' : 'Copy link'}
+              </button>
+            </div>
           </div>
 
           {/* Author-only reveal: who unlocked this article. Toggled from the
@@ -1101,12 +1127,7 @@ export default function PostPageClient({
               {/* Only a genuine preview when writing is actually locked; if the
                   author locked nothing, this IS the whole post — no "Preview". */}
               {hasLockedContent ? (
-                <h2 className="preview-head">
-                  Preview
-                  {previewReadTimeLabel ? (
-                    <span className="preview-time"> ({previewReadTimeLabel})</span>
-                  ) : null}
-                </h2>
+                <h2 className="preview-head">Preview</h2>
               ) : null}
               <ArticleProse html={tr?.translated ?? bodyHtml} />
 
@@ -1137,6 +1158,7 @@ export default function PostPageClient({
             </section>
           ) : null}
         </article>
+        <MoreStories postId={post.id} />
       </main>
 
       <aside className="art-right" id="live-rail" aria-label="Live on-chain activity">

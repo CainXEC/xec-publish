@@ -4,7 +4,7 @@ import { rateLimit, getClientIp } from '@/lib/rateLimit'
 import { adminDb } from '@/lib/db'
 import { getAuthedAccount } from '@/lib/authHelpers'
 import { recordArticleMentionNotifications } from '@/lib/feedNotifications'
-import { ARTICLES_RAIL_CACHE_TAG } from '@/app/api/articles/rail/route'
+import { ARTICLES_RAIL_CACHE_TAG } from '@/lib/articleRail'
 
 // POST /api/agent/article/publish — REST publish flip for external clients
 // (the AI_SATOSHI agent). Runs after the on-chain fee cleared: the agent has

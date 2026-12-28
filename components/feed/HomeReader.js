@@ -25,6 +25,7 @@ import CopyLinkButton from '@/components/feed/CopyLinkButton'
 import TranslateButton from '@/components/TranslateButton'
 import ArticleComments from '@/components/ArticleComments'
 import PaneUnlock from '@/components/feed/PaneUnlock'
+import MoreStories from '@/components/MoreStories'
 import { takePrefetchedReader } from '@/lib/readerPrefetch'
 import { setTranslation, setArticleIntent } from '@/lib/translateStore'
 import { fetchTranslation } from '@/lib/translateClient'
@@ -56,7 +57,7 @@ function countLabel(n, word) {
   return `${num} ${word}${num === 1 ? '' : 's'}`
 }
 
-export default function HomeReader({ slug, onClose, backLabel = '← Feed' }) {
+export default function HomeReader({ slug, onClose, onOpenStory = null, backLabel = '← Feed' }) {
   const [state, setState] = useState({ loading: true })
   // Translated view ({ translated: html, title }); null = original. The parent
   // keys this component by slug, so it remounts per story — tr resets naturally.
@@ -403,6 +404,7 @@ export default function HomeReader({ slug, onClose, backLabel = '← Feed' }) {
               onChanged={() => void load({ quiet: true, fresh: true })}
             />
           ) : null}
+          <MoreStories postId={d.postId} onOpenStory={onOpenStory} />
         </div>
       )}
     </div>

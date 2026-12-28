@@ -39,7 +39,15 @@ export const ARTICLE_CSS = `
 /* ---- article header ---- */
 .pow-article .arttitle{font-size:34px;line-height:1.2;font-weight:800;letter-spacing:.01em;color:var(--neon);
   text-shadow:0 0 22px rgba(0,255,156,.3);margin:0;word-break:break-word;}
+/* Who and what, in one block: picture beside two lines (name, then the facts). */
+.pow-article .artwho{display:flex;align-items:center;gap:12px;margin:18px 0 0;}
+.pow-article .artwho-pic{flex:none;line-height:0;}
+.pow-article .artwho-pic:empty{display:none;}
+.pow-article .artwho-text{min-width:0;}
 .pow-article .artbyline{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:16px 0 0;font-size:13px;color:var(--dim);}
+.pow-article .artwho .artbyline{margin:0;font-size:14px;}
+.pow-article .artfacts{margin:4px 0 0;font-size:12.5px;line-height:1.5;color:var(--dim);font-variant-numeric:tabular-nums;}
+.pow-article .artfacts > * + *::before{content:' · ';white-space:pre;}
 .pow-article .bylink{font-weight:700;color:var(--hc,var(--cyan));text-shadow:0 0 8px rgba(61,240,255,.3);transition:text-shadow .15s;}
 .pow-article .bylink:hover{text-shadow:0 0 14px rgba(61,240,255,.6);}
 /* [AI] disclosure chip beside an AI-operated author's byline (authors.is_ai).
@@ -54,27 +62,18 @@ export const ARTICLE_CSS = `
 .pow-article .followbtn.on{background:none;border-color:transparent;color:var(--neon);font-size:16px;padding:5px 6px;box-shadow:none;}
 .pow-article .followbtn.on:hover:not(:disabled){box-shadow:none;text-shadow:0 0 8px rgba(0,255,156,.55);}
 .pow-article .followbtn:disabled{opacity:.6;cursor:default;}
-.pow-article .artdate{margin:6px 0 0;font-size:13px;color:var(--dim);}
-.pow-article .artdate time{font-variant-numeric:tabular-nums;}
 
-/* ---- share row ---- */
-.pow-article .share{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:16px 0 0;}
-.pow-article .sharebtn{background:transparent;border:1px solid var(--line);color:var(--cyan);font:inherit;font-size:12px;
-  padding:5px 14px;border-radius:999px;cursor:pointer;transition:border-color .15s,box-shadow .15s;}
-.pow-article .sharebtn:hover{border-color:var(--cyan);box-shadow:0 0 14px rgba(61,240,255,.2);}
-.pow-article .sharebtn-pow{display:inline-flex;align-items:center;justify-content:center;color:var(--neon);}
-.pow-article .sharebtn-pow:hover{border-color:var(--neon);box-shadow:0 0 14px rgba(0,255,156,.25);}
-.pow-article .sharebtn-pow svg{display:block;}
-.pow-article .sharebtn-pmark{font-weight:800;text-transform:uppercase;}
-.pow-article .copied{font-size:12px;font-weight:600;color:var(--neon);}
-
-/* ---- meta stats ---- */
-.pow-article .artmeta{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin:12px 0 0;font-size:13px;color:var(--dim);
-  font-variant-numeric:tabular-nums;}
+/* ---- one row of controls: counts + translate on the left, sharing on the right ---- */
+.pow-article .artbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 16px;
+  margin:12px 0 -14px;font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums;}
+.pow-article .artbar-group{display:flex;flex-wrap:wrap;align-items:center;gap:0 16px;}
+/* The row reads as text but has to be easy to hit with a thumb. */
+.pow-article .artbar .metaitem{min-height:40px;}
 .pow-article .metaitem{display:inline-flex;align-items:center;gap:6px;background:none;border:none;color:inherit;font:inherit;
   padding:0;cursor:default;}
 .pow-article button.metaitem{cursor:pointer;transition:color .15s;}
 .pow-article button.metaitem:hover{color:var(--cyan);}
+.pow-article button.metaitem.copied{color:var(--neon);}
 
 /* ---- author-only "who unlocked" reveal ---- */
 .pow-article .unlockers-caret{font-size:9px;color:var(--dim);margin-left:1px;}
@@ -99,7 +98,6 @@ export const ARTICLE_CSS = `
 /* ---- sections ---- */
 .pow-article .section{margin:26px 0 0;border-top:1px solid var(--line);padding-top:26px;}
 .pow-article .preview-head{margin:0;font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);}
-.pow-article .preview-head .preview-time{font-weight:400;text-transform:none;letter-spacing:0;color:var(--dim);}
 
 /* ---- prose body: kept high-contrast + readable ---- */
 .pow-article .prose{margin:18px 0 0;font-size:16.5px;line-height:1.75;color:var(--ink);
@@ -202,14 +200,31 @@ export const ARTICLE_CSS = `
    "The rest is for readers." lockline, an inline Unlock button, and the 94/6
    note. Ported into this scope (the .hr-* CSS is .pow-feed-scoped there). */
 .pow-article .hr-paywall{border:1px solid var(--line);border-radius:12px;padding:20px 16px;margin:26px 0 6px;text-align:center;}
-.pow-article .hr-lockline{font-size:12.5px;color:var(--dim);margin:0 0 12px;}
+.pow-article .hr-lockline{font-size:13.5px;color:var(--dim);margin:0 0 12px;}
 .pow-article .hr-unlock{display:inline-block;border:1px solid var(--neon);color:var(--neon);border-radius:9px;
   padding:11px 24px;font-size:13px;font-weight:700;letter-spacing:.05em;background:transparent;font-family:inherit;
   cursor:pointer;transition:background .15s,color .15s,box-shadow .15s;}
 .pow-article .hr-unlock:hover:not(:disabled){background:var(--neon);color:#04120c;box-shadow:0 0 22px rgba(0,255,156,.4);}
 .pow-article .hr-unlock:disabled{opacity:.6;cursor:default;}
-.pow-article .hr-note{font-size:10.5px;color:var(--dim);margin:11px 0 0;line-height:1.5;}
+.pow-article .hr-usd{display:inline-block;font-weight:500;letter-spacing:0;white-space:nowrap;}
+.pow-article .hr-note{font-size:12px;color:var(--dim);margin:11px 0 0;line-height:1.5;}
 .pow-article .hr-watching{font-size:13px;color:var(--cyan);margin:2px 0 0;}
+
+/* Jumping here from the 💬 count: stop below the sticky top bar. */
+.pow-article #comments{scroll-margin-top:84px;}
+
+/* ---- after the article: more to read (components/MoreStories) ---- */
+.pow-article .keep{display:flex;flex-wrap:wrap;gap:28px 32px;margin:36px 0 0;border-top:1px solid var(--line);padding-top:26px;}
+/* Two columns when there's room for two; a list on its own takes the full width. */
+.pow-article .keep-group{flex:1 1 280px;min-width:0;}
+.pow-article .keep-head{margin:0;font-size:13px;font-weight:700;color:var(--neon);word-break:break-word;}
+.pow-article .keep-list{list-style:none;margin:4px 0 0;padding:0;}
+.pow-article .keep-list li + li{border-top:1px solid var(--line);}
+.pow-article .keep-story{display:block;padding:12px 0;}
+.pow-article .keep-title{display:block;font-family:ui-serif,Georgia,'Times New Roman',serif;font-size:17px;line-height:1.35;
+  color:var(--text);word-break:break-word;transition:color .15s;}
+.pow-article .keep-story:hover .keep-title,.pow-article .keep-story:focus-visible .keep-title{color:var(--neon);}
+.pow-article .keep-facts{display:block;margin-top:4px;font-size:12px;line-height:1.5;color:var(--dim);font-variant-numeric:tabular-nums;}
 /* Paper mode: filled ink-green button + paper text, same as .unlockbtn above. */
 html:not(.dark) .pow-article .hr-unlock{background:var(--neon);color:#fdfcf8;border-color:var(--neon);box-shadow:var(--paper-shadow);}
 html:not(.dark) .pow-article .hr-unlock:hover:not(:disabled){background:var(--accent-hover);color:#fdfcf8;box-shadow:var(--paper-shadow);}
@@ -412,7 +427,9 @@ html:not(.dark) .pow-article .commentitem.pow-jump{animation-name:pow-comment-in
 .pow-article .commentmanualrow input:focus{border-color:var(--cyan);}
 
 @media (prefers-reduced-motion:reduce){.pow-article *{transition:none!important;animation:none!important;}}
-@media (max-width:480px){.pow-article .arttitle{font-size:27px;}}
+@media (max-width:480px){.pow-article .arttitle{font-size:27px;}
+  /* room for the price and its rough dollar figure on one line */
+  .pow-article .hr-unlock{padding-left:14px;padding-right:14px;}}
 
 /* =========================================================================
    PAPER (light mode) — the reader as a manuscript, not a neon sign at noon.

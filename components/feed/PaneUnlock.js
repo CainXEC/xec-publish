@@ -27,6 +27,7 @@ import { watchPaymentAddress, prewarmPaymentWatch } from '@/lib/ecash/watchPayme
 import { payDirect } from '@/lib/pocket/payGateway'
 import { triggerPaymentSuccessEffect } from '@/lib/paymentSuccessEffect'
 import PocketWaitHint from '@/components/pocket/PocketWaitHint'
+import RoughUsd from '@/components/RoughUsd'
 
 export default function PaneUnlock({ postId, priceXec, authorAddress, slug, onUnlocked, commentsOnly = false }) {
   const [phase, setPhase] = useState('idle') // idle | watching | finalizing
@@ -212,6 +213,7 @@ export default function PaneUnlock({ postId, priceXec, authorAddress, slug, onUn
         <p className="hr-lockline">{lockline}</p>
         <Link className="hr-unlock" href={`/posts/${slug}`}>
           {commentsOnly ? 'Unlock comments' : 'Unlock'} · {priceLabel}
+          <RoughUsd xec={priceXec} />
         </Link>
       </div>
     )
@@ -224,6 +226,7 @@ export default function PaneUnlock({ postId, priceXec, authorAddress, slug, onUn
         <>
           <button type="button" className="hr-unlock" onClick={() => void start()}>
             {commentsOnly ? 'Unlock comments' : 'Unlock'} · {priceLabel}
+            <RoughUsd xec={priceXec} />
           </button>
           <p className="hr-note">
             {commentsOnly
