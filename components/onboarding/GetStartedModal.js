@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
+import { CASHTAB_WEB_OFF } from '@/lib/ecash/cashtabWeb'
 import { armLoginLaunch, setLoginReturnWindow } from '@/lib/ecash/loginLaunch'
 import {
   AUTO_OPEN_PARAM,
@@ -127,13 +128,26 @@ export function GetStartedModal({ open, onClose, offer: offerProp = null }) {
             <div className="ob-body">
               <h3 className="ob-h">Create your eCash wallet</h3>
               <p className="ob-p">
-                Cashtab is your key to this platform. It&rsquo;s an open source web wallet, and
-                every new wallet can claim <strong>42 XEC free</strong>. Make a new wallet, claim
-                its free 42 XEC, save your seed phrase, then come back here for step 2.
+                Cashtab is your key to this platform.{' '}
+                {CASHTAB_WEB_OFF ? (
+                  <>
+                    Its website was hacked, so don&rsquo;t use cashtab.com. Make a new wallet in the
+                    Cashtab mobile app or browser extension, save your seed phrase, then come back
+                    here for step 2.
+                  </>
+                ) : (
+                  <>
+                    It&rsquo;s an open source web wallet, and every new wallet can claim{' '}
+                    <strong>42 XEC free</strong>. Make a new wallet, claim its free 42 XEC, save your
+                    seed phrase, then come back here for step 2.
+                  </>
+                )}
               </p>
-              <button type="button" className="ob-btn" onClick={openCashtab}>
-                Get Cashtab →
-              </button>
+              {CASHTAB_WEB_OFF ? null : (
+                <button type="button" className="ob-btn" onClick={openCashtab}>
+                  Get Cashtab →
+                </button>
+              )}
             </div>
           </li>
 

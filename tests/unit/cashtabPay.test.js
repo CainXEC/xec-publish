@@ -55,6 +55,15 @@ afterEach(() => {
   delete window.bitcoinAbc
 })
 
+// The web wallet kill switch, flippable per test. Off (false) = normal links.
+const web = vi.hoisted(() => ({ off: false, warn: vi.fn() }))
+vi.mock('@/lib/ecash/cashtabWeb', () => ({
+  get CASHTAB_WEB_OFF() {
+    return web.off
+  },
+  warnCashtabWeb: web.warn,
+}))
+
 describe('isCashtabExtensionAvailable', () => {
   it('is false unless the extension marked itself present', () => {
     expect(isCashtabExtensionAvailable()).toBe(false)
@@ -150,5 +159,33 @@ describe('begin/complete — async-prepare flows', () => {
     window.bitcoinAbc = 'cashtab'
     const extGesture = beginCashtabPayment()
     expect(() => abortCashtabPayment(extGesture)).not.toThrow()
+  })
+})
+
+describe('web wallet switched off', () => {
+  beforeEach(() => {
+    web.off = true
+    web.warn.mockReset()
+  })
+  afterEach(() => {
+    web.off = false
+  })
+
+  it('never opens a window; shows the warning instead', async () => {
+    const gesture = beginCashtabPayment()
+    await completeCashtabPayment(gesture, { bip21: BIP21, cashtabUrl: CASHTAB_URL })
+    await payWithCashtab({ bip21: BIP21, cashtabUrl: CASHTAB_URL })
+
+    expect(openSpy).not.toHaveBeenCalled()
+    expect(web.warn).toHaveBeenCalledTimes(2)
+    expect(web.warn).toHaveBeenCalledWith(CASHTAB_URL)
+  })
+
+  it('still pays through the extension', async () => {
+    window.bitcoinAbc = 'cashtab'
+    sendBip21Mock.mockResolvedValue({ txid: 'abc123' })
+    const res = await payWithCashtab({ bip21: BIP21, cashtabUrl: CASHTAB_URL })
+    expect(res.via).toBe('extension')
+    expect(web.warn).not.toHaveBeenCalled()
   })
 })

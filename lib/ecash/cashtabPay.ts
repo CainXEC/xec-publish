@@ -23,6 +23,7 @@ import {
   CashtabTransactionDeniedError,
   CashtabTimeoutError,
 } from 'cashtab-connect'
+import { CASHTAB_WEB_OFF, warnCashtabWeb } from './cashtabWeb'
 
 // A page-lifetime singleton — the extension messaging bus is global, and we
 // never need to tear it down (destroy() only clears in-flight listeners).
@@ -138,6 +139,10 @@ export async function signMessageWithCashtabExtension(
 
 function openTab(cashtabUrl: string): void {
   if (typeof window !== 'undefined' && cashtabUrl) {
+    if (CASHTAB_WEB_OFF) {
+      warnCashtabWeb(cashtabUrl)
+      return
+    }
     window.open(cashtabUrl, '_blank', 'noopener,noreferrer')
   }
 }
@@ -191,6 +196,8 @@ export function beginCashtabPayment(windowName: string = '_blank'): CashtabGestu
   if (isCashtabExtensionAvailable()) {
     return { hasExtension: true, placeholderWindow: null }
   }
+  // Web wallet switched off: no placeholder tab; completing shows the warning.
+  if (CASHTAB_WEB_OFF) return { hasExtension: false, placeholderWindow: null }
   // `windowName` lets a caller REUSE a specific tab instead of always opening a
   // fresh one: login passes 'cashtab' so its payment lands in the SAME Cashtab
   // tab the onboarding "Get Cashtab" step opened (also named 'cashtab'), rather

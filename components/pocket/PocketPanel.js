@@ -45,6 +45,7 @@ import {
   isCashtabExtensionAvailable,
   signMessageWithCashtabExtension,
 } from '@/lib/ecash/cashtabPay'
+import { CASHTAB_WEB_OFF, warnCashtabWeb } from '@/lib/ecash/cashtabWeb'
 import { watchPaymentAddress, prewarmPaymentWatch } from '@/lib/ecash/watchPaymentAddress'
 
 // Fixed quick-adds; the "top up to the cap" button is rendered separately below.
@@ -248,7 +249,8 @@ function CreateOrRestore({ pocket }) {
     } catch {
       /* ignore */
     }
-    window.open(CASHTAB_SIGN_URL, '_blank', 'noopener,noreferrer')
+    if (CASHTAB_WEB_OFF) warnCashtabWeb(CASHTAB_SIGN_URL)
+    else window.open(CASHTAB_SIGN_URL, '_blank', 'noopener,noreferrer')
   }, [])
 
   // Kick the "sign one sentence" ceremony to Cashtab.

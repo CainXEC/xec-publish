@@ -13,6 +13,7 @@ import ThemeSync from "@/components/ThemeSync";
 import NavProgress from "@/components/NavProgress";
 import BottomNav from "@/components/feed/BottomNav";
 import PresenceHeartbeat from "@/components/PresenceHeartbeat";
+import CashtabWebWarning from "@/components/CashtabWebWarning";
 import { liveRailInitScript } from "@/lib/liveRail";
 import "./globals.css";
 
@@ -129,6 +130,7 @@ export default async function RootLayout({
         {children}
         <BottomNav />
         <PresenceHeartbeat />
+        <CashtabWebWarning />
         <Analytics />
       </body>
     </html>

@@ -133,7 +133,7 @@ export default function StarterXecCard({ preview = null } = {}) {
     body = (
       <p className="starter-p">
         The welcome gift is for <strong>new Cashtab wallets</strong>{' '}that claimed
-        Cashtab&rsquo;s free 42 XEC. Create a new wallet at cashtab.com, claim its 42 XEC, then log in here with it
+        Cashtab&rsquo;s free 42 XEC. Create a new wallet in the Cashtab app or extension, claim its 42 XEC, then log in here with it
         to claim {gift}.
       </p>
     )
