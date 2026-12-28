@@ -3,6 +3,9 @@
 --  account's identity + payout to a NEW wallet address. v2: absorbs empty
 --  shell accounts. v3: pocket guards (run sql/pocket_wallets.sql FIRST — it
 --  adds the account_addresses.kind column this version references).
+--  v4 (2026-12-28): article comments follow the account too. Likes and replies
+--  pay comments.payout_address, which v1-v3 left on the OLD wallet; the repair
+--  at the bottom fixes accounts that moved before this. Safe to re-run.
 --
 --  POCKET GUARDS (v3): a kind='pocket' address is a browser-held spending key
 --  (see sql/pocket_wallets.sql). It must never become anyone's primary — a
@@ -13,10 +16,11 @@
 --    2. a shell owning ANY pocket rows is never absorbed → 'address_in_use',
 --    3. the promote-UPDATE skips kind='pocket' rows (belt and braces).
 --
---  The address lives in three DB places that must never diverge:
+--  The address lives in four DB places that must never diverge:
 --    1. account_addresses.is_primary  — login identity / handle-ownership anchor
 --    2. authors.xec_address           — where article-unlock payments are built
 --    3. feed_posts.payout_address     — where replies/tips on feed posts pay
+--    4. comments.payout_address       — where replies/likes on comments pay
 --  A plpgsql body runs in ONE transaction, so the swap is all-or-nothing; a
 --  partial update (e.g. new primary but stale xec_address) would silently route
 --  earnings to the wrong wallet.
@@ -200,6 +204,11 @@ begin
   update feed_posts
      set payout_address = v_pref
    where author_account_id = p_account_id;
+  -- Legacy free comments have no payout_address (it's resolved live) — leave those.
+  update comments
+     set payout_address = v_pref
+   where author_account_id = p_account_id
+     and payout_address is not null;
 
   -- Carry the shell's handle binding when the survivor has none: the NFT sits
   -- in the wallet that just became the survivor's primary. Best-effort — the
@@ -234,3 +243,12 @@ grant execute on function public.change_primary_address(uuid, text) to service_r
 -- (Already applied with v1; IF NOT EXISTS makes re-running this script safe.)
 create unique index if not exists account_addresses_address_norm_key
   on account_addresses (lower(replace(address, 'ecash:', '')));
+
+-- v4 repair: comments still paying a wallet their writer has moved away from.
+update comments c
+   set payout_address = 'ecash:' || lower(replace(a.address, 'ecash:', ''))
+  from account_addresses a
+ where a.account_id = c.author_account_id
+   and a.is_primary
+   and c.payout_address is not null
+   and lower(replace(c.payout_address, 'ecash:', '')) <> lower(replace(a.address, 'ecash:', ''));
