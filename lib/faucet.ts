@@ -43,7 +43,7 @@ import { loadFaucetConfig, walletConfigured, type FaucetConfig } from "@/lib/fau
 
 // The POW SLP token (0-decimal → atoms == whole tokens).
 export const POW_TOKEN_ID = "f36e1b3d9a2aaf74f132fef3834e9743b945a667a4204e761b85f2e7b65fd41a";
-const PATRON_ADDRESS = "ecash:qzxr8qtmaycth603fqhg780cymu0sm0ysuj05ephls";
+const PATRON_ADDRESS = "ecash:qr8g66s7fcj3rhphxjcwntlscwexytem0vzmt85qr7";
 const DUST = 546n;
 
 /** Next 00:00 UTC — when the daily cap resets. */
