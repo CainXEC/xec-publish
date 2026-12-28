@@ -160,6 +160,20 @@ export default function HandleCarousel({
     onBlur: hideTip,
   })
 
+  // The picker's cards: a click CHOOSES, so the enlarged card must not get in the
+  // way. It shows for a mouse or keyboard focus only (on a phone it would swallow
+  // the first tap), and goes away the moment a card is picked.
+  const pickProps = (id, label, imageUrl = null) => ({
+    onPointerEnter: (e) => { if (e.pointerType === 'mouse' && label) showTip(e, label, imageUrl) },
+    onPointerLeave: hideTip,
+    onFocus: (e) => { if (label && e.currentTarget.matches(':focus-visible')) showTip(e, label, imageUrl) },
+    onBlur: hideTip,
+    onClick: () => {
+      hideTip()
+      onChoose(id)
+    },
+  })
+
   // Touch handlers for the linked (read-only) cards only. A short tap shows the
   // big card and suppresses the anchor's navigation; a press-and-hold opens the
   // Cashtab link; a drag is treated as a scroll and does neither. Mouse never
@@ -242,10 +256,9 @@ export default function HandleCarousel({
               type="button"
               role="radio"
               aria-checked={h.tokenId === activeTokenId}
-              onClick={() => onChoose(h.tokenId)}
               disabled={busy}
               className={`dashhandle${h.tokenId === activeTokenId ? ' active' : ''}${h.imageUrl ? ' hasimg' : ''}`}
-              {...cardProps(label, h.imageUrl)}
+              {...pickProps(h.tokenId, label, h.imageUrl)}
             >
               <HandleCardBody handle={h.handle} imageUrl={h.imageUrl} />
             </button>
@@ -294,10 +307,9 @@ export default function HandleCarousel({
             type="button"
             role="radio"
             aria-checked={activeTokenId === null}
-            onClick={() => onChoose(null)}
             disabled={busy}
             className={`dashhandle${activeTokenId === null ? ' active' : ''}`}
-            {...(address ? cardProps(address) : {})}
+            {...pickProps(null, address)}
           >
             <span className="dashhandle-addr" aria-hidden>
               <EcashIcon size={22} />

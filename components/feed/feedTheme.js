@@ -1084,6 +1084,11 @@ html:not(.dark) .pow-feed .poll-res.mine .poll-res-fill{background:rgba(18,112,6
   font:inherit;color:var(--text);scroll-snap-align:start;transition:border-color .15s,box-shadow .15s,transform .1s;}
 .pow-feed .dashhandle:hover{border-color:var(--cyan);box-shadow:0 0 12px rgba(61,240,255,.14);}
 .pow-feed .dashhandle:disabled{cursor:default;opacity:.7;}
+.pow-feed .dashhandle[aria-checked="true"]{position:relative;}
+.pow-feed .dashhandle[aria-checked="true"]::after{content:"✓";position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;background:var(--neon);color:var(--bg);font-size:13px;font-weight:700;line-height:1;}
+.pow-feed .dashhandle-unsaved{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:4px;
+  padding:12px 14px;border:1px solid var(--neon);border-radius:12px;background:var(--panel);font-size:13px;color:var(--text);}
 .pow-feed .dashhandle.static{cursor:default;}
 .pow-feed .dashhandle.static:hover{border-color:var(--line);box-shadow:none;}
 /* A static card that links out (to its Cashtab token page to list/buy) is

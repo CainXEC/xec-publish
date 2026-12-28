@@ -16,20 +16,42 @@ export default function DashboardHandleCarousel({
   value = null,
   onChange = null,
   disabled = false,
+  unsaved = false, // the pick differs from what's saved
+  formId = null, // the settings form the Save button here submits
+  error = null,
 }) {
   const [handles] = useState(initialHandles)
   const [address] = useState(initialAddress)
 
+  const picked = handles.find((h) => h.tokenId === value)
+
   return (
-    <HandleCarousel
-      handles={handles}
-      title="Your handle"
-      activeTokenId={value}
-      onChoose={(id) => onChange?.(id)}
-      includeAddress
-      address={address}
-      busy={disabled}
-      buyHandleHref={handles.length === 0 ? '/marketplace' : null}
-    />
+    <>
+      <HandleCarousel
+        handles={handles}
+        title="Your handle"
+        activeTokenId={value}
+        onChoose={(id) => onChange?.(id)}
+        includeAddress
+        address={address}
+        busy={disabled}
+        buyHandleHref={handles.length === 0 ? '/marketplace' : null}
+      />
+      {/* The form's own Save button sits far below the fold, so a pick needs its
+          answer right here or it looks like the click did nothing. */}
+      <div role="status">
+        {unsaved ? (
+          <div className="dashhandle-unsaved">
+            <span>
+              {picked ? <><strong>@{picked.handle}</strong> picked.</> : 'Address picked.'} Not saved yet.
+            </span>
+            <button type="submit" form={formId} className="dashbtn" disabled={disabled}>
+              {disabled ? 'Saving…' : 'Save changes'}
+            </button>
+          </div>
+        ) : null}
+        {unsaved && error ? <p className="error" style={{ marginTop: '10px' }}>{error}</p> : null}
+      </div>
+    </>
   )
 }

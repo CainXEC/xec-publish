@@ -215,6 +215,9 @@ export default function ProfileSettingsForm({
             value={activeTokenId}
             onChange={setActiveTokenId}
             disabled={submitting}
+            unsaved={activeTokenId !== saved.activeTokenId}
+            formId="profile-settings"
+            error={submitError}
           />
         </Suspense>
 
@@ -225,7 +228,7 @@ export default function ProfileSettingsForm({
           color={saved.color}
         />
 
-        <form onSubmit={handleSubmit}>
+        <form id="profile-settings" onSubmit={handleSubmit}>
           <HandleColorPicker value={color} onChange={setColor} disabled={submitting} />
 
           <section className="dashpanel">
