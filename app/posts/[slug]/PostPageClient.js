@@ -16,6 +16,7 @@ import { ARTICLE_CSS } from './articleTheme'
 import { encodeFeedOpReturnRaw, FEED_ACTION } from '@/lib/feedProtocol'
 import { buildPaywallBip21, computePaymentSplit } from '@/lib/paymentSplit'
 import { watchPaymentAddress, prewarmPaymentWatch } from '@/lib/ecash/watchPaymentAddress'
+import { useUnlockWatch } from '@/lib/ecash/useUnlockWatch'
 // Pocket-aware: eligible unlocks sign locally (payDirect → known txid, no
 // address scan); everything else is the exact payWithCashtab behavior.
 import { payDirect } from '@/lib/pocket/payGateway'
@@ -103,7 +104,6 @@ export default function PostPageClient({
   const [unlocked, setUnlocked] = useState(initialUnlocked)
 
   const [pollingActive, setPollingActive] = useState(false)
-  const pollRef = useRef(null)
   const [payBusy, setPayBusy] = useState(false)
   const [paymentInitiated, setPaymentInitiated] = useState(false)
   // True once the payment tx has been SEEN on-chain but is not yet Avalanche-
@@ -481,51 +481,18 @@ export default function PostPageClient({
     }
   }, [post?.id, unlocked, isAuthorSession])
 
-  useEffect(() => {
-    if (!pollingActive || !post?.id || unlocked || isAuthorSession) return
-
-    pollRef.current = setInterval(() => {
-      const wallet = readerWalletAddress.trim()
-      void checkUnlock(post.id, wallet || undefined)
-    }, 1200)
-
-    // Live nudge: a Chronik websocket on the author's address fires an immediate
-    // unlock check the moment the payment lands, instead of waiting up to 3s for
-    // the next tick. check-unlock is authoritative server-side, so an unrelated
-    // tx to the author just costs one harmless check. (Derived inline from
-    // `author` here — the memoized address var is declared later in render.)
-    const runUnlockCheck = () => {
-      const wallet = readerWalletAddress.trim()
-      void checkUnlock(post.id, wallet || undefined)
-    }
-    // Second callback = wake (tab back to foreground / ws reconnect): the unlock
-    // payment may have broadcast while this tab was suspended in Cashtab.
-    const stopWatch = watchPaymentAddress(author?.xec_address?.trim() || '', runUnlockCheck, runUnlockCheck)
-
-    return () => {
-      if (pollRef.current) {
-        clearInterval(pollRef.current)
-        pollRef.current = null
-      }
-      stopWatch()
-    }
-  }, [pollingActive, post?.id, unlocked, isAuthorSession, checkUnlock, readerWalletAddress, author?.xec_address])
-
-  useEffect(() => {
-    if (!post?.id || unlocked || isAuthorSession) return
-
-    const onVisible = () => {
-      if (document.visibilityState !== 'visible') return
-      const wallet = readerWalletAddress.trim()
-      void checkUnlock(post.id, wallet || undefined)
-      setPollingActive(true)
-    }
-
-    document.addEventListener('visibilitychange', onVisible)
-    return () => {
-      document.removeEventListener('visibilitychange', onVisible)
-    }
-  }, [post?.id, unlocked, isAuthorSession, checkUnlock, readerWalletAddress])
+  // How often to ask whether this article is unlocked: quickly while a payment is
+  // expected, briefly after coming back to the tab, otherwise not at all.
+  const recheckUnlock = useCallback(
+    () => checkUnlock(post?.id, readerWalletAddress.trim() || undefined),
+    [checkUnlock, post?.id, readerWalletAddress],
+  )
+  useUnlockWatch({
+    locked: Boolean(post?.id) && !unlocked && !isAuthorSession,
+    paying: pollingActive,
+    check: recheckUnlock,
+    address: author?.xec_address?.trim() || '',
+  })
 
   useEffect(() => {
     const onVisible = () => {
