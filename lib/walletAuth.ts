@@ -95,16 +95,22 @@ function payerOf(tx: any): string | null {
 /** True when the address is a Pocket (browser-held spending key, kind='pocket').
  *  Pocket payments ATTRIBUTE to their account like any linked address, but the
  *  pocket key must never authenticate: login and address-change both refuse it,
- *  so a stolen pocket key is capped at spending the pocket change. */
-async function isPocketAddress(address: string): Promise<boolean> {
+ *  so a stolen pocket key is capped at spending the pocket change. Paying for an
+ *  article, mint or claim doesn't sign you in from one either (verify-payment,
+ *  payAutoLogin). A STOLEN main wallet is retired the same way: once the account
+ *  has moved to a new primary, set the old row's kind to 'pocket' — its unlocks
+ *  stay with the account, but its key can never sign in again.
+ *  Throws when the lookup fails, so a DB hiccup can't let one through. */
+export async function isPocketAddress(address: string): Promise<boolean> {
   const bare = String(address ?? "").toLowerCase().replace(/^ecash:/, "");
   if (!bare) return false;
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("account_addresses")
     .select("kind")
     .in("address", [bare, `ecash:${bare}`])
     .eq("kind", "pocket")
     .limit(1);
+  if (error) throw new Error(`pocket lookup failed: ${error.message}`);
   return Boolean(data?.[0]);
 }
 

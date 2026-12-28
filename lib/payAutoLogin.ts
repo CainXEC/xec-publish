@@ -19,7 +19,7 @@
 // =============================================================================
 
 import type { NextRequest } from "next/server";
-import { resolveOrCreateAccount } from "@/lib/walletAuth";
+import { isPocketAddress, resolveOrCreateAccount } from "@/lib/walletAuth";
 import { setSessionCookie, verifySession, SESSION_COOKIE } from "@/lib/session";
 
 /**
@@ -40,6 +40,8 @@ export async function autoLoginByPayment(
     const existing = verifySession(req.cookies.get(SESSION_COOKIE)?.value);
     // Already this account (incl. a stronger 'challenge' session) — leave it be.
     if (existing && existing.accountId === resolved.accountId) return;
+    // A Pocket or retired stolen wallet can pay, but its key must never sign in.
+    if (await isPocketAddress(addr)) return;
     await setSessionCookie(resolved.accountId, addr, "pay");
   } catch (e) {
     console.warn("[payAutoLogin] failed (non-fatal):", e instanceof Error ? e.message : e);

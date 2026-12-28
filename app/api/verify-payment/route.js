@@ -7,7 +7,7 @@ import { rateLimit, getClientIp } from '@/lib/rateLimit'
 import { adminDb } from '@/lib/db'
 import { verifyAndRecordUnlock } from '@/lib/verifyPaymentUnlock'
 import { recordArticleNotification } from '@/lib/feedNotifications'
-import { resolveOrCreateAccount } from '@/lib/walletAuth'
+import { isPocketAddress, resolveOrCreateAccount } from '@/lib/walletAuth'
 import { splitPostBodyAtPaywall } from '@/lib/splitPostBodyAtPaywall'
 import { sanitizePostBodyHtml } from '@/lib/sanitizePostBodyHtml'
 import {
@@ -45,12 +45,14 @@ async function buildInlineBody(postId) {
 /** Pay doubles as login: mint a 'pay'-scope session cookie for the payer. Weaker
  *  than the nonce-proven 'challenge' flow (the unlock txid is public), so payout /
  *  author-mutation routes MUST require getChallengeSession(). Returns a cookie
- *  descriptor, or null when there's nothing to set — no payer, an existing
+ *  descriptor, or null when there's nothing to set — no payer, a payer that may
+ *  spend but never sign in (a Pocket, or a retired stolen wallet), an existing
  *  stronger 'challenge' session for the same account, or a mint failure (never
  *  fails the unlock). */
 async function mintPaySessionCookie(request, payerAddress) {
   if (!payerAddress) return null
   try {
+    if (await isPocketAddress(payerAddress)) return null
     const resolved = await resolveOrCreateAccount(payerAddress)
     const existing = verifySession(request.cookies.get(SESSION_COOKIE)?.value)
     const keepStronger =
