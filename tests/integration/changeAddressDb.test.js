@@ -72,6 +72,25 @@ describe.skipIf(!PG_BIN)('sql/change_primary_address.sql (scratch Postgres)', ()
     expect(sql(`select address from account_addresses where account_id = '${ME}' and is_primary`)).toBe('ecash:qnew')
   })
 
+  it('sql/retired_addresses.sql retires stolen wallets, never a main one', () => {
+    sql(`insert into account_addresses (account_id, address, is_primary) values
+           ('${OTHER}', 'ecash:qp54xhk40f3fewpkp80pa9v28jr6940fmv38nxlahf', false), -- bare or prefixed, both match
+           ('${OTHER}', 'qzwkp4jrg5xh5ml25pcp435mn6uslncqeusfpupf4e', false),
+           ('${MOVED}', 'ecash:qzxr8qtmaycth603fqhg780cymu0sm0ysuj05ephls', true);
+         insert into pocket_wallets values ('${OTHER}', 'ecash:qzdsqjupncd7g6apeeggx2palxr5pzqj9ct4ddr2tq'), ('${ME}', 'ecash:qmypocket')`)
+    const file = path.join(process.cwd(), 'sql/retired_addresses.sql')
+    sql(file, '-f')
+    const first = sql(`select string_agg(address || retired_at, ',' order by address) from account_addresses where retired_at is not null`)
+    sql(file, '-f')
+    expect(sql(`select string_agg(address || retired_at, ',' order by address) from account_addresses where retired_at is not null`)).toBe(first)
+    expect(sql(`select address, kind from account_addresses where retired_at is not null order by address`).split('\n')).toEqual([
+      'ecash:qp54xhk40f3fewpkp80pa9v28jr6940fmv38nxlahf|pocket',
+      'qzwkp4jrg5xh5ml25pcp435mn6uslncqeusfpupf4e|pocket',
+    ])
+    expect(sql(`select kind from account_addresses where address = 'ecash:qzxr8qtmaycth603fqhg780cymu0sm0ysuj05ephls'`)).toBe('wallet')
+    expect(sql(`select address from pocket_wallets`)).toBe('ecash:qmypocket')
+  })
+
   it('a wallet marked spend-only can never become the main address again', () => {
     sql(`update account_addresses set kind = 'pocket' where address = 'ecash:qold'`)
     expect(() => sql(`select change_primary_address('${ME}', 'ecash:qold')`)).toThrow(/pocket_address/)

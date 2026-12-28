@@ -39,6 +39,7 @@ import { cookies } from "next/headers";
 import { heldHandlesForAddress } from "@/lib/heldHandles";
 import { currentTokenHolder } from "@/lib/resolveProfile";
 import { CHRONIK_URLS } from "@/lib/ecash/chronikEndpoints";
+import { RetiredAddressError } from "@/lib/retiredAddress";
 
 let _chronik: ChronikClient | null = null;
 const chronik = () => (_chronik ??= new ChronikClient(CHRONIK_URLS));
@@ -98,8 +99,9 @@ function payerOf(tx: any): string | null {
  *  so a stolen pocket key is capped at spending the pocket change. Paying for an
  *  article, mint or claim doesn't sign you in from one either (verify-payment,
  *  payAutoLogin). A STOLEN main wallet is retired the same way: once the account
- *  has moved to a new primary, set the old row's kind to 'pocket' — its unlocks
- *  stay with the account, but its key can never sign in again.
+ *  has moved to a new primary, set the old row's kind to 'pocket' AND retired_at
+ *  (lib/retiredAddress.ts) — its unlocks stay with the account, but its key can
+ *  never sign in, post or react as the account again.
  *  Throws when the lookup fails, so a DB hiccup can't let one through. */
 export async function isPocketAddress(address: string): Promise<boolean> {
   const bare = String(address ?? "").toLowerCase().replace(/^ecash:/, "");
@@ -292,9 +294,12 @@ export async function resolveOrCreateAccount(address: string): Promise<{ account
   const now = new Date().toISOString();
   const forms = [address, `ecash:${address}`];
 
-  // 1) existing link
-  const { data: links } = await supabase
-    .from("account_addresses").select("account_id").in("address", forms).limit(1);
+  // 1) existing link. A failed lookup throws: guessing here could attribute a
+  // payment to the wrong account, or let a retired (stolen) wallet act.
+  const { data: links, error: linkError } = await supabase
+    .from("account_addresses").select("account_id, retired_at").in("address", forms).limit(1);
+  if (linkError) throw new Error(`address lookup failed: ${linkError.message}`);
+  if (links?.[0]?.retired_at) throw new RetiredAddressError();
   if (links?.[0]?.account_id) {
     const { data: acct } = await supabase
       .from("accounts")

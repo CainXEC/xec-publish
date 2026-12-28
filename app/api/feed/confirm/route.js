@@ -12,6 +12,7 @@ import { contentHashHex, FEED_ACTION } from '@/lib/feedProtocol'
 import { normalizePoll } from '@/lib/feedPoll'
 import { findFeedPayment, verifyFeedTxid } from '@/lib/verifyFeedPost'
 import { resolveOrCreateAccount, primaryAddressForAccount } from '@/lib/walletAuth'
+import { RetiredAddressError } from '@/lib/retiredAddress'
 import { formatIdentity } from '@/lib/formatIdentity'
 import { displayHandlesByAccountId } from '@/lib/authorDisplayHandles'
 import { isBlockedPair } from '@/lib/feedBlocks'
@@ -233,7 +234,13 @@ export async function POST(request) {
     return NextResponse.json({ ok: true, status: 'posted', post: { ...already, replyCount: 0, ...display } })
   }
 
-  const resolved = await resolveOrCreateAccount(match.payerAddress)
+  let resolved
+  try {
+    resolved = await resolveOrCreateAccount(match.payerAddress)
+  } catch (e) {
+    if (!(e instanceof RetiredAddressError)) throw e
+    return NextResponse.json({ error: e.message }, { status: 403 })
+  }
 
   // Reply gate: reject if the replier and the parent's author are in a block
   // relationship (either direction). The blocked party can't normally reach the

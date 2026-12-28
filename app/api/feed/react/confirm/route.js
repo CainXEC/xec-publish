@@ -7,6 +7,7 @@ import { FEED_MIN_XEC } from '@/lib/feedPricing'
 import { FEED_ACTION } from '@/lib/feedProtocol'
 import { findFeedPayment, verifyFeedTxid } from '@/lib/verifyFeedPost'
 import { resolveOrCreateAccount, primaryAddressForAccount } from '@/lib/walletAuth'
+import { RetiredAddressError } from '@/lib/retiredAddress'
 import { formatIdentity } from '@/lib/formatIdentity'
 import { recordFeedNotification } from '@/lib/feedNotifications'
 import { mintPaySession } from '@/lib/paySession'
@@ -141,7 +142,13 @@ export async function POST(request) {
     return NextResponse.json({ ok: true, status: 'reacted', event: already })
   }
 
-  const resolved = await resolveOrCreateAccount(match.payerAddress)
+  let resolved
+  try {
+    resolved = await resolveOrCreateAccount(match.payerAddress)
+  } catch (e) {
+    if (!(e instanceof RetiredAddressError)) throw e
+    return NextResponse.json({ error: e.message }, { status: 403 })
+  }
   // Byline snapshots the account's primary, never a linked pocket address.
   const displayAddress = await primaryAddressForAccount(resolved.accountId, match.payerAddress)
   const actorIdentity = formatIdentity(resolved.handle, displayAddress)

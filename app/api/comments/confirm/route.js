@@ -9,6 +9,7 @@ import { verifyCommentTxid, findCommentPayment } from '@/lib/verifyFeedPost'
 import { resolveCommenter, resolveParentPayout, toEcashAddr } from '@/lib/commentGate'
 import { payoutAddressForAuthorId, accountIdForAuthorId } from '@/lib/accountAuthorLink'
 import { resolveOrCreateAccount, primaryAddressForAccount } from '@/lib/walletAuth'
+import { RetiredAddressError } from '@/lib/retiredAddress'
 import { formatIdentity } from '@/lib/formatIdentity'
 import {
   recordArticleNotification,
@@ -174,7 +175,13 @@ export async function POST(request) {
   // payer: a comment paid from the Pocket must still route replies' earnings
   // to the real payout wallet, never the hot pocket key. For a normal wallet
   // payer, primary == payer (no change).
-  const resolved = await resolveOrCreateAccount(match.payerAddress)
+  let resolved
+  try {
+    resolved = await resolveOrCreateAccount(match.payerAddress)
+  } catch (e) {
+    if (!(e instanceof RetiredAddressError)) throw e
+    return NextResponse.json({ error: e.message }, { status: 403 })
+  }
   const displayAddress = await primaryAddressForAccount(resolved.accountId, match.payerAddress)
   const authorIdentity = formatIdentity(resolved.handle, displayAddress)
 

@@ -6,6 +6,7 @@ import { adminDb } from '@/lib/db'
 import { FEED_TIP_MIN_XEC } from '@/lib/feedPricing'
 import { verifyTipTxid, findTipPayment } from '@/lib/verifyFeedPost'
 import { resolveOrCreateAccount, primaryAddressForAccount } from '@/lib/walletAuth'
+import { RetiredAddressError } from '@/lib/retiredAddress'
 import { formatIdentity } from '@/lib/formatIdentity'
 import { recordFeedNotification } from '@/lib/feedNotifications'
 import { mintPaySession } from '@/lib/paySession'
@@ -86,7 +87,13 @@ export async function POST(request) {
     return NextResponse.json({ ok: true, status: 'tipped', tip: already })
   }
 
-  const resolved = await resolveOrCreateAccount(match.payerAddress)
+  let resolved
+  try {
+    resolved = await resolveOrCreateAccount(match.payerAddress)
+  } catch (e) {
+    if (!(e instanceof RetiredAddressError)) throw e
+    return NextResponse.json({ error: e.message }, { status: 403 })
+  }
 
   // A tip pays someone ELSE. matchTipTx already rejects payer==payee, but a tipper
   // paying from a linked wallet (e.g. their Pocket) resolves to the same account —
