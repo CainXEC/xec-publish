@@ -7,6 +7,8 @@
 
 import type { Metadata } from "next";
 import MarketplaceShell from "@/components/MarketplaceShell";
+import MarketplacePaused from "@/components/MarketplacePaused";
+import { MARKETPLACE_OFF } from "@/lib/marketplaceSwitch";
 import { getAuthedAccount } from "@/lib/authHelpers";
 
 // Defining `openGraph` here REPLACES the root layout's openGraph object (Next
@@ -48,6 +50,7 @@ export const metadata: Metadata = {
 };
 
 export default async function MarketplacePage() {
+  if (MARKETPLACE_OFF) return <MarketplacePaused />;
   // Auth drives the shared header chrome only (dashboard link + notifications).
   const acct = await getAuthedAccount();
   return <MarketplaceShell signedIn={acct != null} isAuthor={acct?.authorId != null} />;

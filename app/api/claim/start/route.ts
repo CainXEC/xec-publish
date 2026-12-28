@@ -8,11 +8,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { startClaim } from "@/lib/claimGrant";
 import { rateLimit, getClientIp } from "@/lib/rateLimit";
+import { MARKETPLACE_OFF, MARKETPLACE_OFF_MESSAGE } from "@/lib/marketplaceSwitch";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
+  if (MARKETPLACE_OFF) {
+    return NextResponse.json({ ok: false, error: MARKETPLACE_OFF_MESSAGE }, { status: 503 });
+  }
+
   // The one-time claim code is the only thing standing between a caller and a
   // free handle grant, so cap redemption attempts to make brute-forcing codes
   // infeasible.

@@ -15,6 +15,7 @@ import { mintCapSoldOut } from "@/lib/mintCap";
 import { handleReservedByGrant } from "@/lib/grantReservation";
 import { getAuthedAccount } from "@/lib/authHelpers";
 import { accountUnlockAddressForms } from "@/lib/accountUnlockAddresses";
+import { MARKETPLACE_OFF, MARKETPLACE_OFF_MESSAGE } from "@/lib/marketplaceSwitch";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -26,6 +27,10 @@ const POW_TOKEN_ID =
 const PAY_WINDOW_MINUTES = 15;
 
 export async function POST(req: NextRequest) {
+  if (MARKETPLACE_OFF) {
+    return NextResponse.json({ ok: false, error: MARKETPLACE_OFF_MESSAGE }, { status: 503 });
+  }
+
   // Unauthenticated endpoint that inserts a pending_mints row (payment-tracking,
   // NOT a free name lock). A name is only held once a real payment lands
   // (status='paid'), so an unpaid intent squats nothing; still throttle so a
