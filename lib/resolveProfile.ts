@@ -80,8 +80,8 @@ export type ResolvedProfile = {
   /** What to render as the identity: "@handle" if held, else the raw address. */
   identity: string;
   tokenId: string | null;
-  /** Current on-chain holder (handle path) or the address itself (address path).
-   *  Shown on handle-only profiles that have no author record. */
+  /** The account's current primary address. With no account: the on-chain holder
+   *  (handle path) or the address itself (address path). */
   holderAddress: string | null;
   /** The proofofwriting account id for this profile, when one exists — the same
    *  value the page would otherwise re-derive from holderAddress via
@@ -151,6 +151,15 @@ function embeddedPrimaryAddress(v: unknown): string | null {
     : [];
   const primary = rows.find((r) => r?.is_primary === true);
   return typeof primary?.address === "string" ? primary.address : null;
+}
+
+/** The address an account's profile shows: its CURRENT primary, whichever linked
+ *  address led here. An old wallet stays linked after an address change (and may
+ *  have been stolen), and the cached on-chain holder can lag a handle move, so
+ *  the address in the URL or the cache is never presented as the account's own. */
+function profileAddress(accountAddresses: unknown, reachedVia: string): string {
+  const primary = embeddedPrimaryAddress(accountAddresses);
+  return (primary && normalizeAddress(primary)) || reachedVia;
 }
 
 // Every account fetch below embeds the same two relations so resolution stays
@@ -503,15 +512,16 @@ async function resolveHandle(handleRaw: string): Promise<ResolvedProfile | null>
         embeddedPrimaryAddress(account.account_addresses),
       );
       const author = embedOne(account.authors);
+      const address = profileAddress(account.account_addresses, bare);
       return {
         kind: "handle",
         author,
         displayHandle: h.handle, // the clicked handle's card = instant carousel fallback
         handleColor: account.handle_color ?? null,
         avatar: liveDisplay ? avatarRef(account) : null,
-        identity: liveDisplay ? `@${liveDisplay}` : bare,
+        identity: liveDisplay ? `@${liveDisplay}` : address,
         tokenId: h.token_id,
-        holderAddress: bare,
+        holderAddress: address,
         accountId: account.id,
         cardImageUrl: (h as { image_url?: string | null }).image_url ?? null,
       };
@@ -565,15 +575,16 @@ async function resolveAddress(addressRaw: string): Promise<ResolvedProfile | nul
       embeddedPrimaryAddress(account.account_addresses),
     );
     if (author) {
+      const current = profileAddress(account.account_addresses, address);
       return {
         kind: "address",
         author,
         displayHandle,
         handleColor: account.handle_color ?? null,
         avatar: displayHandle ? avatarRef(account) : null,
-        identity: displayHandle ? `@${displayHandle}` : address,
+        identity: displayHandle ? `@${displayHandle}` : current,
         tokenId: account.active_handle_token_id ?? null,
-        holderAddress: address,
+        holderAddress: current,
         accountId: account.id,
         cardImageUrl: null,
       };
