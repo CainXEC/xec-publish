@@ -15,6 +15,7 @@ import { Wallet } from "ecash-wallet";
 import { ChronikClient } from "chronik-client";
 import { SLP_TOKEN_TYPE_NFT1_CHILD, payment, fromHex } from "ecash-lib";
 import { displayHandle } from "./handleSkeleton";
+import { tidyWalletWords } from "./ecash/walletWords";
 
 export interface MintHandleParams {
   handle: string;           // chosen handle (display form)
@@ -92,6 +93,6 @@ export function loadMintWallet(
 ): Wallet {
   const chronik = new ChronikClient(chronikUrls);
   if (creds.skHex) return Wallet.fromSk(fromHex(creds.skHex), chronik);
-  if (creds.mnemonic) return Wallet.fromMnemonic(creds.mnemonic, chronik);
+  if (creds.mnemonic) return Wallet.fromMnemonic(tidyWalletWords(creds.mnemonic), chronik);
   throw new Error("Provide mnemonic or skHex for the mint wallet.");
 }

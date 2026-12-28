@@ -1,5 +1,8 @@
 # POW utility & weekly rewards — build plan
 
+> **2026-12-28: paying for handles in POW (§3) is REMOVED** after the wallet theft
+> took the founder's POW. Handles are sold in XEC only. Kept for history.
+
 Give the existing **POW token** real use on Proof of Writing, and distribute the
 founder's held POW as **weekly gratitude rewards** tied to genuine platform
 activity. This is a spec to build from, grounded in primitives this repo already

@@ -16,14 +16,13 @@ import { handleReservedByGrant } from "@/lib/grantReservation";
 import { getAuthedAccount } from "@/lib/authHelpers";
 import { accountUnlockAddressForms } from "@/lib/accountUnlockAddresses";
 import { MARKETPLACE_OFF, MARKETPLACE_OFF_MESSAGE } from "@/lib/marketplaceSwitch";
+import { mintWalletReady } from "@/lib/mintWalletReady";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const supabase = adminDb();
 const MINT_ADDRESS = process.env.MINT_PAYMENT_ADDRESS!; // the mint wallet's ecash: address
-const POW_TOKEN_ID =
-  process.env.POW_TOKEN_ID || "f36e1b3d9a2aaf74f132fef3834e9743b945a667a4204e761b85f2e7b65fd41a";
 const PAY_WINDOW_MINUTES = 15;
 
 export async function POST(req: NextRequest) {
@@ -40,10 +39,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: "Too many requests. Try again shortly." }, { status: 429 });
   }
 
-  // Fail loudly if the mint wallet address isn't configured — otherwise the
-  // BIP21 below is built with a literal "undefined" address and Cashtab can't
-  // parse the deep link.
-  if (!MINT_ADDRESS) {
+  // Never ask for a payment we couldn't deliver on: the address must be set, belong
+  // to the wallet we mint from, and hold the unminted handles.
+  if (!MINT_ADDRESS || !(await mintWalletReady())) {
     return NextResponse.json(
       { ok: false, error: "Minting is temporarily unavailable." },
       { status: 503 },
@@ -52,13 +50,21 @@ export async function POST(req: NextRequest) {
 
   const { handle, payWith } = await req.json().catch(() => ({}));
   if (!handle) return NextResponse.json({ ok: false, error: "missing handle" }, { status: 400 });
+  // Paying in POW was retired after the 2026-12-27 theft. A page left open from
+  // before can still ask for it: say so, rather than quietly quoting XEC instead.
+  if (payWith === "pow") {
+    return NextResponse.json(
+      { ok: false, error: "Handles can no longer be paid for in POW. Refresh the page to pay in XEC." },
+      { status: 400 },
+    );
+  }
 
   const syntaxErr = validateHandleSyntax(handle);
   if (syntaxErr) return NextResponse.json({ ok: false, status: "invalid", reason: syntaxErr });
 
   const display = displayHandle(handle);
   const sk = skeleton(handle);
-  const { tier, priceSats, powAtoms, auctionOnly } = priceForHandle(display);
+  const { tier, priceSats, auctionOnly } = priceForHandle(display);
   if (auctionOnly) return NextResponse.json({ ok: false, status: "auction", reason: "premium name — auction only" });
 
   // availability (mirrors the check endpoint). A CLAIM — a row whose payment has
@@ -84,50 +90,6 @@ export async function POST(req: NextRequest) {
   // Payment window (not a name hold): pay before this or the quote goes stale.
   const expiresAt = new Date(Date.now() + PAY_WINDOW_MINUTES * 60_000).toISOString();
 
-  // ---- POW payment path -----------------------------------------------------
-  // An SLP token send can't carry the mintId OP_RETURN tag the XEC path matches
-  // on, so a POW mint REQUIRES login and is matched by SENDER ∈ the account's
-  // proven addresses (recorded on the row). See docs/pow-token-migration-plan.md §3.
-  if (payWith === "pow") {
-    const acct = await getAuthedAccount();
-    if (!acct) return NextResponse.json({ ok: false, error: "Log in to pay with POW." }, { status: 401 });
-    const expectedPayers = await accountUnlockAddressForms(supabase, acct.accountId, acct.address);
-    const { data: powRow, error: powErr } = await supabase
-      .from("pending_mints")
-      .insert({
-        handle: display,
-        handle_skeleton: sk,
-        price_sats: priceSats,
-        expected_sats: priceSats, // kept for record; POW matching uses expected_atoms
-        pay_token: "pow",
-        expected_atoms: powAtoms,
-        expected_payers: expectedPayers,
-        status: "pending",
-        expires_at: expiresAt,
-      })
-      .select("id")
-      .single();
-    if (powErr || !powRow) {
-      return NextResponse.json({ ok: false, status: "pending", reason: "name is being minted right now" });
-    }
-    // RAW token BIP21 — Cashtab takes the bip21 value verbatim; the token link must
-    // NOT be URL-encoded (see the deep-link investigation). Client builds
-    // https://cashtab.com/#/send?bip21=<this>. No op_return_raw (SLP has no room).
-    const bip21 = `${MINT_ADDRESS}?token_id=${POW_TOKEN_ID}&token_decimalized_qty=${powAtoms}`;
-    return NextResponse.json({
-      ok: true,
-      mintId: powRow.id,
-      handle: display,
-      tier,
-      payWith: "pow",
-      powAtoms,
-      address: MINT_ADDRESS,
-      bip21Url: bip21,
-      expiresAt,
-    });
-  }
-
-  // ---- XEC payment path (default) -------------------------------------------
   // flat per-tier price — disambiguation is the op_return_raw (mintId), not amount.
   const expectedSats = priceSats;
 

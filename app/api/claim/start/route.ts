@@ -9,6 +9,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { startClaim } from "@/lib/claimGrant";
 import { rateLimit, getClientIp } from "@/lib/rateLimit";
 import { MARKETPLACE_OFF, MARKETPLACE_OFF_MESSAGE } from "@/lib/marketplaceSwitch";
+import { mintWalletReady } from "@/lib/mintWalletReady";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,6 +25,11 @@ export async function POST(req: NextRequest) {
   const ip = getClientIp(req);
   if (!(await rateLimit(ip, 5, 60, "claim-start"))) {
     return NextResponse.json({ ok: false, error: "Too many attempts. Try again shortly." }, { status: 429 });
+  }
+
+  // The proof payment goes to the mint wallet, and so does the job of minting.
+  if (!(await mintWalletReady())) {
+    return NextResponse.json({ ok: false, error: "Claims are temporarily unavailable." }, { status: 503 });
   }
 
   const { handle, code } = await req.json().catch(() => ({}));

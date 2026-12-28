@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { mintHandleHref } from '@/lib/handleRoutes'
 
 /**
  * Welcome-gift card for a logged-in, brand-new account (onboarding Piece 3).
@@ -12,7 +11,7 @@ import { mintHandleHref } from '@/lib/handleRoutes'
  * (lib/faucet.ts). Keeps id="starter-xec" — the composer's "get it free" nudge
  * scrolls here.
  *
- * States: eligible → Claim button; sent/claimed → success + mint-a-handle link;
+ * States: eligible → Claim button; sent/claimed → success + set-up-your-Pocket link;
  * capped → today's budget is gone, resets 00:00 UTC; ineligible → explain the
  * new-Cashtab-wallet rule; unknown → held for verification; disabled → quiet
  * note; not_new/signedout → render nothing.
@@ -71,8 +70,8 @@ export default function StarterXecCard({ preview = null } = {}) {
       <>
         <h3 className="starter-h">Your welcome gift is ready</h3>
         <p className="starter-p">
-          Claim <strong>{gift}</strong>{' '}free — enough to post, react, unlock stories, try
-          one-tap payments with your Pocket, and mint your own @handle with the POW.
+          Claim <strong>{gift}</strong>{' '}free — enough to post, react, unlock stories and try
+          one-tap payments with your Pocket.
         </p>
         <button type="button" className="starter-btn" onClick={claim} disabled={busy}>
           {busy ? 'Sending…' : `Claim ${gift}`}
@@ -85,23 +84,10 @@ export default function StarterXecCard({ preview = null } = {}) {
         <h3 className="starter-h">Welcome gift sent 🎉</h3>
         <p className="starter-p">
           <strong>{gift}</strong>{' '}{s.state === 'sent' ? 'just landed in' : 'went to'}{' '}your
-          Cashtab wallet. Your {pow} POW mints a free handle (11–15 characters), and a
-          1,000 XEC top-up sets up your Pocket for one-tap payments.
+          Cashtab wallet. A 1,000 XEC top-up sets up your Pocket for one-tap payments.
         </p>
         <div className="starter-ctas">
-          {/* The mint flow, NOT /claim-handle (that's the grandfathered-author
-              claim and needs a one-time code). Pre-selects Pay with POW: the
-              gift's POW covers a handle, its XEC doesn't. */}
-          {/* Both lit, both open in a new tab — the feed (and this card) stay put
-              in the first tab, so there's no Back to hit afterwards. */}
-          <Link
-            href={mintHandleHref({ payWith: 'pow' })}
-            className="starter-btn"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Mint your handle →
-          </Link>
+          {/* Opens in a new tab: the feed (and this card) stay put in the first. */}
           <Link href="/pocket" className="starter-btn" target="_blank" rel="noopener noreferrer">
             Set up your Pocket →
           </Link>

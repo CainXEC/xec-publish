@@ -34,9 +34,8 @@ describe('pendingPollPlan (status poll on a pending row)', () => {
   const inWindow = at('2026-10-21T01:00:00Z')
   const minute16 = at('2026-10-21T01:07:03Z')
 
-  it('inside the window: normal matching, XEC or POW', () => {
+  it('inside the window: normal matching', () => {
     expect(pendingPollPlan(xec(), inWindow)).toBe('match')
-    expect(pendingPollPlan(pow(), inWindow)).toBe('match')
   })
 
   it('window closed, XEC: look for a tagged payment before expiring (the regression)', () => {
@@ -48,7 +47,8 @@ describe('pendingPollPlan (status poll on a pending row)', () => {
     expect(pendingPollPlan(xec({ pay_token: undefined }), minute16)).toBe('tagged')
   })
 
-  it('window closed, POW: no tag to go on, so it expires as before', () => {
+  it('an old POW intent expires, window open or not (POW no longer pays for a handle)', () => {
+    expect(pendingPollPlan(pow(), inWindow)).toBe('expire')
     expect(pendingPollPlan(pow(), minute16)).toBe('expire')
   })
 })
@@ -74,7 +74,8 @@ describe('taggedPaymentPlan (reconciler, final tagged payment → its row)', () 
     expect(taggedPaymentPlan(xec({ status: 'expired', expected_sats: String(PRICE) }), PRICE - 1)).toBe('skip')
   })
 
-  it('never reopens an expired POW intent', () => {
+  it('never claims or reopens an old POW intent', () => {
+    expect(taggedPaymentPlan(pow(), PRICE)).toBe('skip')
     expect(taggedPaymentPlan(pow({ status: 'expired' }), PRICE)).toBe('skip')
   })
 

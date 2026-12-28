@@ -19,6 +19,7 @@
 //  ⚠ SERIALIZE sends/burns from one wallet — concurrent actions race on UTXOs.
 // =============================================================================
 
+import { tidyWalletWords } from '@/lib/ecash/walletWords'
 import { Wallet } from 'ecash-wallet'
 import { ChronikClient } from 'chronik-client'
 import {
@@ -61,7 +62,7 @@ export function loadWallet(
 ): Wallet {
   const chronik = new ChronikClient(chronikUrls)
   if (creds.skHex) return Wallet.fromSk(fromHex(creds.skHex), chronik)
-  if (creds.mnemonic) return Wallet.fromMnemonic(creds.mnemonic, chronik)
+  if (creds.mnemonic) return Wallet.fromMnemonic(tidyWalletWords(creds.mnemonic), chronik)
   throw new Error('loadWallet: provide skHex or mnemonic')
 }
 

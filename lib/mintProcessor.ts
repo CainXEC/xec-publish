@@ -22,7 +22,6 @@ import { ChronikClient } from "chronik-client";
 import { skeleton } from "./handleSkeleton";
 import { priceForHandle } from "./handlePricing";
 import { loadMintWallet, mintHandleChild } from "./mintHandleChild";
-import { SLP_TOKEN_TYPE_FUNGIBLE } from "ecash-lib";
 import { hostAsciiCard } from "./nft-art/hostAsciiCard"; // best-effort image host (Gen 1 ASCII card, seed = mint txid)
 import { mintCapSoldOut, recordMintAgainstCap } from "./mintCap";
 import { handleReservedByGrant } from "./grantReservation";
@@ -64,34 +63,19 @@ async function releaseMintLock(holder: string) {
   await supabase.from("mint_lock").update({ locked_until: null, holder: null }).eq("id", 1).eq("holder", holder);
 }
 
-const POW_TOKEN_ID =
-  process.env.POW_TOKEN_ID || "f36e1b3d9a2aaf74f132fef3834e9743b945a667a4204e761b85f2e7b65fd41a";
-
 function txidOf(resp: any): string | null {
   if (Array.isArray(resp?.broadcasted) && resp.broadcasted.length) return resp.broadcasted[resp.broadcasted.length - 1];
   if (Array.isArray(resp)) return resp[resp.length - 1] ?? null;
   return resp?.txid ?? (typeof resp === "string" ? resp : null);
 }
 
-/** Refund the buyer. Branches on how they paid: a POW mint returns the POW atoms
- *  (an SLP send of the received token), an XEC mint returns the sats. Best-effort
- *  (null on failure → caller records 'failed' and the reconciler can retry). */
+/** Refund the buyer's XEC. Best-effort (null on failure → caller records 'failed'
+ *  and the reconciler can retry). */
 async function refund(wallet: any, m: any): Promise<string | null> {
   try {
-    if (m.pay_token === "pow") {
-      const atoms = BigInt(m.expected_atoms ?? 0);
-      if (atoms <= 0n || !m.payer_address) return null;
-      const built: any = wallet
-        .action({
-          outputs: [
-            { sats: 0n }, // OP_RETURN slot for the token action
-            { sats: 546n, address: m.payer_address, tokenId: POW_TOKEN_ID, atoms, isMintBaton: false },
-          ],
-          tokenActions: [{ type: "SEND", tokenId: POW_TOKEN_ID, tokenType: SLP_TOKEN_TYPE_FUNGIBLE }],
-        })
-        .build();
-      return txidOf(await built.broadcast());
-    }
+    // An old order paid in POW: expected_sats is only the XEC-equivalent, never
+    // what was received, so sending it back would hand out XEC nobody paid.
+    if (m.pay_token === "pow") return null;
     const built: any = wallet.action({ outputs: [{ address: m.payer_address, sats: BigInt(m.expected_sats) }] }).build();
     return txidOf(await built.broadcast());
   } catch {
@@ -204,16 +188,8 @@ async function finalizeDelivered(
     if (!existingCard) {
       const official = await resolveOfficialAccount(supabase);
       if (official) {
-        // Label the card by how it was ACTUALLY paid — a POW mint must not show
-        // the XEC-equivalent. card_meta carries payWith + the paid amount so every
-        // consumer (feed card, activity rail) shows the right unit.
-        const isPow = m.pay_token === "pow";
         const priceXec = Number(m.expected_sats) / 100;
-        const powAtoms = Number(m.expected_atoms ?? 0);
-        const priceLabel = isPow
-          ? `${powAtoms.toLocaleString("en-US")} POW`
-          : `${priceXec.toLocaleString("en-US")} XEC`;
-        const content = `@${m.handle} minted · ${priceLabel}`;
+        const content = `@${m.handle} minted · ${priceXec.toLocaleString("en-US")} XEC`;
         await supabase.from("feed_posts").insert({
           txid: childTokenId,
           action: 1,
@@ -221,9 +197,7 @@ async function finalizeDelivered(
           content_hash: contentHashHex(content),
           card_kind: "handle_mint",
           image_url: imageUrl,
-          card_meta: isPow
-            ? { handle: m.handle, tier, payWith: "pow", powAtoms, minterAddress: m.payer_address }
-            : { handle: m.handle, tier, payWith: "xec", priceXec, minterAddress: m.payer_address },
+          card_meta: { handle: m.handle, tier, payWith: "xec", priceXec, minterAddress: m.payer_address },
           author_account_id: official.accountId,
           author_identity: `@${OFFICIAL_HANDLE}`,
           payer_address: official.address,
@@ -360,7 +334,7 @@ export async function claimPaidOrRefund(
   paymentTxid: string,
 ): Promise<{ status: string; childTokenId?: string; error?: string }> {
   // ONE payment funds ONE mint. An XEC payment carries a unique mintId tag so this
-  // never trips; a POW (SLP) send has no tag, so the sender+amount matcher can
+  // never trips; a plain untagged send has no tag, so the sender+amount matcher can
   // re-detect the SAME payment for another pending intent from the same wallet.
   // Refuse to claim a payment already consumed by a DIFFERENT mint — and do NOT
   // refund (there was no real second payment); the intent simply expires unpaid.
@@ -383,7 +357,7 @@ export async function claimPaidOrRefund(
   if (error) {
     if (error.code === "23505") {
       // Two different unique indexes can trip here — handle them oppositely:
-      //  • payment_txid reuse (a POW send re-detected for another intent): there
+      //  • payment_txid reuse (an untagged send re-detected for another intent): there
       //    was no real second payment, so DON'T refund — fail the intent unpaid.
       if ((error.message || "").includes("payment_txid")) {
         await supabase
@@ -419,7 +393,7 @@ export async function claimPaidOrRefund(
 export async function refundContended(mintId: string): Promise<{ status: string; error?: string }> {
   const { data: m } = await supabase
     .from("pending_mints")
-    .select("expected_sats, payer_address, status, pay_token, expected_atoms")
+    .select("expected_sats, payer_address, status, pay_token")
     .eq("id", mintId)
     .maybeSingle();
   if (!m) return { status: "not_found" };

@@ -18,10 +18,7 @@ import { adminDb } from "@/lib/db";
 import {
   verifyMintTxid,
   findMintPayment,
-  verifyPowMintTxid,
-  findPowMintPayment,
   type DetectedPayment,
-  type DetectedPowPayment,
 } from "@/lib/mintPayments";
 import { pendingPollPlan } from "@/lib/mintLatePayment";
 import { processPaidMint, claimPaidOrRefund } from "@/lib/mintProcessor";
@@ -49,7 +46,7 @@ export async function GET(req: NextRequest) {
 
   // A payment was found for this still-pending intent: hold it until Avalanche
   // finalizes, then claim the name and deliver (or refund a double-buy loser).
-  const settle = async (found: DetectedPayment | DetectedPowPayment) => {
+  const settle = async (found: DetectedPayment) => {
     // Payment seen, but hold the mint until Avalanche finalizes it. A 0-conf tx
     // can still be replaced by a conflicting double-spend; minting the NFT now
     // would let an attacker claw the payment back. Don't flip to paid — the
@@ -70,7 +67,7 @@ export async function GET(req: NextRequest) {
   // Pay window closed. Before calling it expired, look for a payment TAGGED with
   // this mintId: a buyer who sent at the last second, or whose payment is still
   // finalizing, has paid — and a paid mint is delivered, never dropped. Tag-only
-  // past the window (lib/mintLatePayment.ts); a POW intent just expires.
+  // past the window (lib/mintLatePayment.ts). An old POW intent just expires.
   const plan = m.status === "pending" ? pendingPollPlan(m, Date.now()) : null;
   if (plan === "tagged" || plan === "expire") {
     const since = Math.floor(new Date(m.created_at).getTime() / 1000);
@@ -87,20 +84,13 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ ok: true, status: "expired" });
   }
 
-  // awaiting payment -> look for it. XEC matches on the mintId OP_RETURN tag (or,
-  // for a plain untagged send, a payer among the logged-in buyer's addresses); a
-  // POW (SLP) payment can't carry that tag, so it matches by SENDER ∈ the
-  // account's proven addresses (recorded on the row) with atoms ≥ expected_atoms.
+  // awaiting payment -> look for it, matching on the mintId OP_RETURN tag (or, for
+  // a plain untagged send, a payer among the logged-in buyer's addresses).
   if (m.status === "pending") {
     const since = Math.floor(new Date(m.created_at).getTime() / 1000);
-    const isPow = m.pay_token === "pow";
-    const found = isPow
-      ? txid
-        ? await verifyPowMintTxid(txid, MINT_ADDRESS, BigInt(m.expected_atoms ?? 0), m.expected_payers ?? [])
-        : await findPowMintPayment(MINT_ADDRESS, BigInt(m.expected_atoms ?? 0), m.expected_payers ?? [], since)
-      : txid
-        ? await verifyMintTxid(txid, MINT_ADDRESS, Number(m.expected_sats), mintId, m.expected_payers ?? [])
-        : await findMintPayment(MINT_ADDRESS, mintId, Number(m.expected_sats), since, m.expected_payers ?? []);
+    const found = txid
+      ? await verifyMintTxid(txid, MINT_ADDRESS, Number(m.expected_sats), mintId, m.expected_payers ?? [])
+      : await findMintPayment(MINT_ADDRESS, mintId, Number(m.expected_sats), since, m.expected_payers ?? []);
 
     if (!found) return NextResponse.json({ ok: true, status: "awaiting_payment" });
 

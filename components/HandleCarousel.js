@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import Link from 'next/link'
 import EcashIcon from '@/components/EcashIcon'
 import { HandleCardPreview } from '@/components/HandleCardImage'
+import { openInThisTab } from '@/lib/ecash/cashtabWeb'
 
 // The horizontally-scrolling strip of handle-NFT cards, shared by the dashboard
 // (interactive: pick your own display handle) and the public profile (read-only:
@@ -190,7 +191,7 @@ export default function HandleCarousel({
         if (navigator.vibrate) {
           try { navigator.vibrate(8) } catch { /* no haptics */ }
         }
-        window.location.assign(href) // same-tab is reliable from a timer (no popup block)
+        openInThisTab(href) // same-tab is reliable from a timer (no popup block)
       }, LONG_PRESS_MS)
     },
     onTouchMove: (e) => {

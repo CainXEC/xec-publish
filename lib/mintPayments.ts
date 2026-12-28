@@ -8,8 +8,7 @@
 //  UNTAGGED FALLBACK: a buyer who copies the address and sends by hand (or pays
 //  from a wallet that ignores op_return_raw) produces a plain send with NO
 //  OP_RETURN, so the tag can never match. When the intent was made while logged
-//  in, it records the account's proven addresses (expected_payers, same as a POW
-//  mint), and a plain send from one of them is accepted for that intent. A tx
+//  in, it records the account's proven addresses (expected_payers), and a plain send from one of them is accepted for that intent. A tx
 //  carrying ANY OP_RETURN (another mint's tag, a feed action, an SLP send) never
 //  takes this path. One payment still funds one mint (claimPaidOrRefund).
 // =============================================================================
@@ -165,9 +164,9 @@ export async function findMintPayment(
   }
 }
 
-// ---- POW (SLP token) mint payments ----------------------------------------
-// An SLP send can't carry the mintId OP_RETURN tag, so a POW mint payment is
-// matched by SENDER ∈ the account's proven addresses (recorded on the intent).
+// ---- POW (SLP token) sends --------------------------------------------------
+// POW no longer pays for a handle (retired 2026-12-28, after the theft). It's only
+// read here so the unclaimed-payment alert can show POW somebody sent by mistake.
 
 const POW_TOKEN_ID =
   process.env.POW_TOKEN_ID || "f36e1b3d9a2aaf74f132fef3834e9743b945a667a4204e761b85f2e7b65fd41a";
@@ -185,63 +184,6 @@ function tokenAtomsToAddress(tx: any, tokenId: string, toAddress: string): bigin
     }
   }
   return atoms;
-}
-
-export interface DetectedPowPayment {
-  txid: string;
-  payerAddress: string; // where the NFT is delivered (and, if refunded, the POW returns)
-  atoms: bigint; // POW atoms received at the mint address
-  isFinal: boolean;
-}
-
-/** Verify a specific txid is a POW send to the mint address of at least `minAtoms`,
- *  from one of `expectedPayers` (the intent's account addresses). */
-export async function verifyPowMintTxid(
-  txid: string,
-  mintAddress: string,
-  minAtoms: bigint,
-  expectedPayers: string[],
-  tokenId: string = POW_TOKEN_ID,
-): Promise<DetectedPowPayment | null> {
-  try {
-    const tx = await chronik().tx(txid);
-    const atoms = tokenAtomsToAddress(tx, tokenId, mintAddress);
-    if (atoms < minAtoms) return null;
-    const payerAddress = payerOf(tx);
-    if (!payerAddress) return null;
-    if (expectedPayers.length && !expectedPayers.includes(payerAddress)) return null;
-    return { txid, payerAddress, atoms, isFinal: txIsFinal(tx) };
-  } catch {
-    return null;
-  }
-}
-
-/** Auto-detect a POW mint payment: scan recent txs to the mint address for a POW
- *  send of ≥ minAtoms whose sender is one of expectedPayers. */
-export async function findPowMintPayment(
-  mintAddress: string,
-  minAtoms: bigint,
-  expectedPayers: string[],
-  sinceUnix: number,
-  tokenId: string = POW_TOKEN_ID,
-): Promise<DetectedPowPayment | null> {
-  try {
-    const page = await chronik().address(mintAddress).history(0, 25);
-    for (const tx of page.txs ?? []) {
-      const seen = Number(tx.timeFirstSeen ?? 0);
-      if (seen && seen < sinceUnix - 120) continue;
-      if (spentByAddress(tx, mintAddress)) continue; // our own mint/refund/split
-      const atoms = tokenAtomsToAddress(tx, tokenId, mintAddress);
-      if (atoms < minAtoms) continue;
-      const payerAddress = payerOf(tx);
-      if (!payerAddress) continue;
-      if (expectedPayers.length && !expectedPayers.includes(payerAddress)) continue;
-      return { txid: tx.txid, payerAddress, atoms, isFinal: txIsFinal(tx) };
-    }
-    return null;
-  } catch {
-    return null;
-  }
 }
 
 export interface ScannedMintPayment extends DetectedPayment {
