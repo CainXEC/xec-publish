@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-// While the Cashtab web wallet is switched off, code that moves this tab must show
-// the warning instead of opening cashtab.com, and leave every other link alone.
+// Code that moves this tab: with the Cashtab web wallet switched on it opens
+// cashtab.com normally; switched off it must show the warning instead. Every
+// other link is left alone either way.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CASHTAB_WEB_BLOCKED_EVENT, CASHTAB_WEB_OFF, openInThisTab } from '@/lib/ecash/cashtabWeb'
 
@@ -17,6 +18,13 @@ describe('openInThisTab', () => {
     }
     expect(go).not.toHaveBeenCalled()
     expect(warned).toHaveLength(3)
+  })
+
+  it.runIf(!CASHTAB_WEB_OFF)('opens cashtab.com with no warning', () => {
+    const go = vi.fn()
+    openInThisTab('https://cashtab.com/#/token/abc', go)
+    expect(go).toHaveBeenCalledWith('https://cashtab.com/#/token/abc')
+    expect(warned).toEqual([])
   })
 
   it('opens anything else', () => {
