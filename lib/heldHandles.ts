@@ -42,12 +42,13 @@ function prefixed(address: string): string {
   return a.startsWith("ecash:") ? a : `ecash:${a}`;
 }
 
-/** The distinct token ids currently sitting in this address's UTXOs.
- *  Empty on any Chronik failure (caller decides how to treat that). */
-async function tokenIdsAtAddress(address: string): Promise<string[]> {
+/** The distinct token ids currently sitting in this address's UTXOs, or null when
+ *  Chronik couldn't tell us. [] is a real answer: the wallet holds no tokens. */
+async function tokenIdsAtAddress(address: string): Promise<string[] | null> {
   try {
     const res: any = await chronik().address(prefixed(address)).utxos();
-    const utxos: any[] = res?.utxos ?? [];
+    const utxos: any[] | undefined = res?.utxos;
+    if (!Array.isArray(utxos)) return null;
     const ids = new Set<string>();
     for (const u of utxos) {
       const id = u?.token?.tokenId;
@@ -55,7 +56,7 @@ async function tokenIdsAtAddress(address: string): Promise<string[]> {
     }
     return Array.from(ids);
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -70,14 +71,25 @@ async function tokenIdsAtAddress(address: string): Promise<string[]> {
 const HANDLE_IN_CHUNK = 50;
 
 export async function heldHandlesForAddress(address: string): Promise<HeldHandle[]> {
-  const tokenIds = await chronikBudget(tokenIdsAtAddress(address), 2500, [] as string[]);
-  if (tokenIds.length === 0) return [];
+  return (await checkHeldHandles(address)).handles;
+}
+
+/** heldHandlesForAddress plus whether the answer can be trusted when it's empty:
+ *  `confirmed` is false if Chronik or the registry didn't answer, so "holds none"
+ *  and "couldn't check" never look the same to the profile cache below. */
+async function checkHeldHandles(
+  address: string,
+): Promise<{ handles: HeldHandle[]; confirmed: boolean }> {
+  const tokenIds = await chronikBudget<string[] | null>(tokenIdsAtAddress(address), 2500, null);
+  if (!tokenIds) return { handles: [], confirmed: false };
+  if (tokenIds.length === 0) return { handles: [], confirmed: true };
 
   const supabase = adminDb();
   const chunks: string[][] = [];
   for (let i = 0; i < tokenIds.length; i += HANDLE_IN_CHUNK) {
     chunks.push(tokenIds.slice(i, i + HANDLE_IN_CHUNK));
   }
+  let confirmed = true;
   const rows = (
     await Promise.all(
       chunks.map((ids) =>
@@ -85,12 +97,15 @@ export async function heldHandlesForAddress(address: string): Promise<HeldHandle
           .from("handles")
           .select("token_id, handle, image_url, created_at")
           .in("token_id", ids)
-          .then((r) => r.data ?? []),
+          .then((r) => {
+            if (r.error) confirmed = false;
+            return r.data ?? [];
+          }),
       ),
     )
   ).flat();
 
-  return rows
+  const handles = rows
     .map((h: any) => ({
       tokenId: h.token_id as string,
       handle: h.handle as string,
@@ -99,6 +114,7 @@ export async function heldHandlesForAddress(address: string): Promise<HeldHandle
     }))
     // Newest mint first (done in memory now that results are merged from chunks).
     .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
+  return { handles, confirmed };
 }
 
 // How long the profile carousel may serve a cached held-handles enumeration
@@ -133,11 +149,15 @@ export function forgetHeldHandlesDisplay(address: string | null | undefined): vo
  *  instead of paying the ~2.5s Chronik enumeration every time — the single
  *  longest streamed boundary left on a profile. Keyed by address.
  *
- *  An EMPTY result is treated as a miss/outage and NOT cached (we throw, and
- *  errors aren't cached), so a Chronik hiccup can't blank a real holder's strip
- *  for the window — the next visit retries live. A genuinely handle-less address
- *  simply isn't sped up (same ~2.5s it pays today), which is fine: profiles are
- *  reached via /@handle, so the common case holds ≥1 handle and gets cached.
+ *  A check that FAILED is never cached (we throw, and errors aren't cached), so a
+ *  Chronik hiccup can't blank a real holder's strip: the cache keeps serving the
+ *  last good list and the next visit retries. A CONFIRMED empty wallet is cached,
+ *  and must be: a thrown refresh leaves the old entry in place, so treating "holds
+ *  none" as a failure kept a wallet's cards on its profile forever once it sold or
+ *  sent away its last handle (@null_hypothesis's old wallet, 2026-12-29).
+ *
+ *  A cached EMPTY list only exists to replace the old one; it is never served.
+ *  Those visits check live, so a wallet's first handle shows up straight away.
  *
  *  The authoritative paths — login auto-bind, the display-handle picker, and
  *  addressHoldsToken's binding check — keep calling the UNcached functions, so
@@ -147,15 +167,21 @@ export async function cachedHeldHandlesForDisplay(address: string): Promise<Held
   const addr = (address ?? "").trim();
   if (!addr) return [];
   try {
-    return await unstable_cache(
+    let checkedNow = false;
+    const held = await unstable_cache(
       async () => {
-        const held = await heldHandlesForAddress(addr);
-        if (held.length === 0) throw new Error("held-handles-unavailable");
-        return held;
+        const { handles, confirmed } = await checkHeldHandles(addr);
+        if (handles.length === 0 && !confirmed) throw new Error("held-handles-unavailable");
+        checkedNow = true;
+        return handles;
       },
-      ["held-handles-display", addr],
+      // v2: leaves behind the entries that got stuck before a confirmed-empty
+      // wallet could replace them.
+      ["held-handles-display-v2", addr],
       { revalidate: HELD_HANDLES_DISPLAY_CACHE_S, tags: [heldHandlesCacheTag(addr)] },
     )();
+    if (held.length > 0 || checkedNow) return held;
+    return await heldHandlesForAddress(addr);
   } catch {
     return [];
   }
@@ -166,5 +192,5 @@ export async function cachedHeldHandlesForDisplay(address: string): Promise<Held
  *  save can't claim a handle the caller doesn't actually own. */
 export async function addressHoldsToken(address: string, tokenId: string): Promise<boolean> {
   const tokenIds = await tokenIdsAtAddress(address);
-  return tokenIds.includes(String(tokenId));
+  return tokenIds?.includes(String(tokenId)) ?? false;
 }
