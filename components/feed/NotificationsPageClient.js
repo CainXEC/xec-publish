@@ -13,6 +13,7 @@ import {
   isConversationalNotif,
 } from '@/lib/notifFormat'
 import { broadcastNotificationsRead } from '@/lib/notifSync'
+import { clampBody, labelAddressMentions } from '@/lib/contentLinks'
 import { labelEgiftLinks } from '@/lib/egiftLinks'
 import { labelImageMarkers } from '@/lib/feedImages'
 import Avatar from '@/components/Avatar'
@@ -80,10 +81,10 @@ const BODY_CLAMP_CHARS = 280
  *  stopPropagation or clicking it would navigate away instead of expanding. */
 function ClampedBody({ text: raw }) {
   const [expanded, setExpanded] = useState(false)
-  const text = labelImageMarkers(labelEgiftLinks(raw))
+  const text = labelAddressMentions(labelImageMarkers(labelEgiftLinks(raw)))
   if (!text) return null
   const isLong = text.length > BODY_CLAMP_CHARS
-  const shown = !isLong || expanded ? text : `${text.slice(0, BODY_CLAMP_CHARS).trimEnd()}…`
+  const shown = expanded ? text : clampBody(text, BODY_CLAMP_CHARS)
   return (
     <p className="notifpage-body">
       {shown}

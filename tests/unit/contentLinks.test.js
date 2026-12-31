@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   clampBody,
+  labelAddressMentions,
   mentionLabel,
   tokenizeContent,
   tokenizeUrls,
@@ -191,5 +192,21 @@ describe('clampBody', () => {
 
   it('keeps a mention that ends right at the limit', () => {
     expect(clampBody('thanks @alice and all', 13)).toBe('thanks @alice…')
+  })
+})
+
+describe('labelAddressMentions', () => {
+  const addr = 'qpthw95nw7ggdrga67qc4hl3ph0wuce8juk9d5lt4a'
+
+  it('shortens address mentions and keeps handles and line breaks', () => {
+    expect(labelAddressMentions(`5. @Charm — 55\n6. @${addr} — 36\n7. @eCashinstant — 31`)).toBe(
+      '5. @Charm — 55\n6. @qpthw95n…lt4a — 36\n7. @eCashinstant — 31',
+    )
+  })
+
+  it('leaves an address inside a URL alone, and handles empty input', () => {
+    const url = `see https://proofofwriting.com/@${addr}`
+    expect(labelAddressMentions(url)).toBe(url)
+    expect(labelAddressMentions(null)).toBe('')
   })
 })
