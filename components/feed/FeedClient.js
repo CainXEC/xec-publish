@@ -50,6 +50,24 @@ export default function FeedClient({
     // Runs once on mount; initialScope is fixed for the page's lifetime.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+  // `?share=<text>` ("Share to feed") and `?compose=1` are one-shot too: they fill
+  // or focus the composer once. Left in the address bar, every refresh filled the
+  // box again, even after the post was made. The timeout lets Next's router take
+  // over the history API first (its effect runs after ours); a change made before
+  // that is undone by its next refresh.
+  useEffect(() => {
+    if (!(initialCompose || focusCompose)) return
+    const t = setTimeout(() => {
+      const url = new URL(window.location.href)
+      url.searchParams.delete('share')
+      url.searchParams.delete('compose')
+      window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`)
+    }, 0)
+    return () => clearTimeout(t)
+  }, [initialCompose, focusCompose])
+  // The shared text, until it's posted: a composer opened after that (the phone
+  // sheet, or coming back from Forums) starts empty.
+  const [sharedText, setSharedText] = useState(initialCompose)
   // The reading pane: a front-page story OR a feed thread open in the center
   // column, as pure client state — the URL stays put (no history games; the
   // App Router treats pushState as a navigation and fights the scroll
@@ -479,6 +497,7 @@ export default function FeedClient({
   const prependPost = useCallback(
     (post) => {
       if (!post?.txid) return
+      setSharedText('')
       if (post.author_account_id) {
         setViewerAccountId((cur) => cur ?? post.author_account_id)
       }
@@ -644,7 +663,7 @@ export default function FeedClient({
             <ComposeBox
               action="post"
               onPosted={prependPost}
-              initialContent={initialCompose}
+              initialContent={sharedText}
               autoFocus={Boolean(initialCompose) || focusCompose}
               allowOptimistic
               needsStarterXec={starterEligible}
@@ -788,7 +807,7 @@ export default function FeedClient({
                 prependPost(p)
                 setComposeOpen(false)
               }}
-              initialContent={initialCompose}
+              initialContent={sharedText}
               autoFocus
               allowOptimistic
             />
