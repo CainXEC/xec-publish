@@ -17,7 +17,6 @@ import {
   paidAudio,
   samplePath,
 } from '@/lib/articleAudio'
-import { hasLockedBodyContent, splitPostBodyAtPaywall } from '@/lib/splitPostBodyAtPaywall'
 import { verifyPostReaderEntitlement } from '@/lib/verifyPostReaderEntitlement'
 
 // =============================================================================
@@ -28,9 +27,9 @@ import { verifyPostReaderEntitlement } from '@/lib/verifyPostReaderEntitlement'
 //  unlocked the article, and nothing ever expires for someone who has.
 //
 //    (nothing)  the sample. Anyone, on a published article.
-//    ?full=1    the whole recording, for whoever can read the whole article:
-//               someone who unlocked it, its author, or anyone when nothing in
-//               it is behind the paywall. Everyone else gets a 403.
+//    ?full=1    the whole recording, for someone who unlocked the article or its
+//               author. Everyone else gets a 403, even when the article's text is
+//               free to read: the full recording always takes an unlock.
 //    ?draft=1   the author's latest recording, paid for or not (the editor).
 // =============================================================================
 
@@ -53,7 +52,7 @@ export async function GET(request, { params }) {
 
   const { data: post, error } = await db
     .from('posts')
-    .select('id, author_id, published, body')
+    .select('id, author_id, published')
     .eq('id', postId)
     .maybeSingle()
   if (error) return fail(500, 'Could not load the recording.')
@@ -67,10 +66,7 @@ export async function GET(request, { params }) {
   } else if (post.published !== true) {
     return fail(404, 'Not found')
   } else if (full) {
-    const { bodyLocked } = splitPostBodyAtPaywall(post.body)
-    const allowed =
-      !hasLockedBodyContent(bodyLocked) ||
-      (await verifyPostReaderEntitlement(post.id, post.author_id, await cookies()))
+    const allowed = await verifyPostReaderEntitlement(post.id, post.author_id, await cookies())
     if (!allowed) return fail(403, 'Unlock the article to hear the whole recording.')
   }
 

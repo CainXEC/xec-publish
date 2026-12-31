@@ -348,7 +348,7 @@ export default function HomeReader({ slug, onClose, onOpenStory = null, backLabe
             <ArticleAudioPlayer
               postId={d.postId}
               durationS={d.audio.durationS}
-              mode={d.unlocked || !d.hasLockedContent ? 'full' : 'sample'}
+              mode={d.unlocked ? 'full' : 'sample'}
             />
           ) : null}
 
@@ -367,6 +367,7 @@ export default function HomeReader({ slug, onClose, onOpenStory = null, backLabe
               // pane must offer it (matching the article page). commentsOnly drives
               // the copy when nothing is actually locked.
               commentsOnly={!d.hasLockedContent}
+              hasAudio={Boolean(d.audio)}
               onUnlocked={(bodyHtml) => {
                 // Optimistic paint: verify-payment handed back the full body, so
                 // swap it in now — the paywall melts and the story opens in the

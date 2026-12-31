@@ -810,8 +810,8 @@ export default function PostPageClient({
   // and the 94/6 note. Same markup for both paywall placements below (preview vs
   // no-marker); the article page keeps its own payment loop (handlePayToUnlock).
   const payInFlight = payBusy || (pollingActive && paymentInitiated)
-  // When the author locked nothing, unlocking only grants commenting — say so
-  // plainly instead of promising "the rest of the story".
+  // When the author locked nothing, unlocking only grants commenting (and the full
+  // recording, if there is one) — say so plainly instead of promising "the rest of the story".
   const commentsOnlyUnlock = !hasLockedContent
   const paywallCard = (
     <div className="hr-paywall" id="unlock">
@@ -845,12 +845,12 @@ export default function PostPageClient({
             disabled={payBusy}
             onClick={handlePayToUnlock}
           >
-            {commentsOnlyUnlock ? 'Unlock comments' : 'Unlock'} · {unlockPriceLabel} XEC
+            {commentsOnlyUnlock ? (audio ? 'Unlock audio and comments' : 'Unlock comments') : 'Unlock'} · {unlockPriceLabel} XEC
             <RoughUsd xec={priceXec} />
           </button>
           <p className="hr-note">
             {commentsOnlyUnlock
-              ? 'Unlock to join the discussion. 94% to the writer · 6% to the platform.'
+              ? `Unlock to ${audio ? 'hear the full recording and ' : ''}join the discussion. 94% to the writer · 6% to the platform.`
               : '94% to the writer · 6% to the platform. The story opens right here.'}
           </p>
         </>
@@ -1095,7 +1095,7 @@ export default function PostPageClient({
             <ArticleAudioPlayer
               postId={post.id}
               durationS={audio.durationS}
-              mode={canViewFullPost || !hasLockedContent ? 'full' : 'sample'}
+              mode={canViewFullPost ? 'full' : 'sample'}
             />
           ) : null}
 

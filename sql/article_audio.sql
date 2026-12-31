@@ -3,8 +3,8 @@
 -- this table exists, articles simply have no audio.
 --
 -- It costs 500 XEC per MB (at least 1,000), in the same publish payment. Readers
--- only ever get a PAID recording: the whole thing if they can read the whole
--- article, otherwise a separate sample file cut by the server (up to 30 seconds).
+-- only ever get a PAID recording: the whole thing once they unlock the
+-- article, before that a separate sample file cut by the server (up to 30 seconds).
 --
 -- Usually one row per article. While an author swaps in a new recording there are
 -- two: the paid one keeps playing for readers until the new one is paid for, then

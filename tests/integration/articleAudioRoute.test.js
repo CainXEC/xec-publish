@@ -65,9 +65,10 @@ describe('/api/posts/audio', () => {
     expect((await get('?full=1')).file).toBe('p1/paid.mp3')
   })
 
-  it('gives everyone the full recording when nothing is behind the paywall', async () => {
+  it('keeps the full recording for payers even when the text is all free', async () => {
     s.post.body = '<p>all open</p>'
-    expect((await get('?full=1')).file).toBe('p1/paid.mp3')
+    expect((await get('?full=1')).status).toBe(403)
+    expect((await get()).file).toBe('p1/paid-sample.mp3')
   })
 
   it('keeps an unpaid recording to its author', async () => {

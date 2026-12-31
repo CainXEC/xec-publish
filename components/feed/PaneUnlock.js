@@ -29,7 +29,7 @@ import { triggerPaymentSuccessEffect } from '@/lib/paymentSuccessEffect'
 import PocketWaitHint from '@/components/pocket/PocketWaitHint'
 import RoughUsd from '@/components/RoughUsd'
 
-export default function PaneUnlock({ postId, priceXec, authorAddress, slug, onUnlocked, commentsOnly = false }) {
+export default function PaneUnlock({ postId, priceXec, authorAddress, slug, onUnlocked, commentsOnly = false, hasAudio = false }) {
   const [phase, setPhase] = useState('idle') // idle | watching | finalizing
   const [notice, setNotice] = useState('')
   const pollRef = useRef(null)
@@ -207,12 +207,14 @@ export default function PaneUnlock({ postId, priceXec, authorAddress, slug, onUn
     ? "You've read the entire story."
     : 'The rest is for readers.'
 
+  const unlockLabel = !commentsOnly ? 'Unlock' : hasAudio ? 'Unlock audio and comments' : 'Unlock comments'
+
   if (!cashtabUrl || !postId) {
     return (
       <div className="hr-paywall" id="unlock">
         <p className="hr-lockline">{lockline}</p>
         <Link className="hr-unlock" href={`/posts/${slug}`}>
-          {commentsOnly ? 'Unlock comments' : 'Unlock'} · {priceLabel}
+          {unlockLabel} · {priceLabel}
           <RoughUsd xec={priceXec} />
         </Link>
       </div>
@@ -225,12 +227,12 @@ export default function PaneUnlock({ postId, priceXec, authorAddress, slug, onUn
       {phase === 'idle' ? (
         <>
           <button type="button" className="hr-unlock" onClick={() => void start()}>
-            {commentsOnly ? 'Unlock comments' : 'Unlock'} · {priceLabel}
+            {unlockLabel} · {priceLabel}
             <RoughUsd xec={priceXec} />
           </button>
           <p className="hr-note">
             {commentsOnly
-              ? 'Unlock to join the discussion. 94% to the writer · 6% to the platform.'
+              ? `Unlock to ${hasAudio ? 'hear the full recording and ' : ''}join the discussion. 94% to the writer · 6% to the platform.`
               : '94% to the writer · 6% to the platform. The story opens right here.'}
           </p>
         </>
