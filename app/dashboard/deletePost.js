@@ -4,6 +4,7 @@ import { revalidateTag } from 'next/cache'
 import { adminDb } from '@/lib/db'
 import { getAuthedAccount } from '@/lib/authHelpers'
 import { ARTICLES_RAIL_CACHE_TAG } from '@/lib/articleRail'
+import { audioRowsForPosts, deleteAudio } from '@/lib/articleAudio'
 
 /**
  * Delete a post the current author owns. Authorization is the wallet session
@@ -38,6 +39,9 @@ export async function deletePost(postId) {
     return { ok: false, error: 'You can only delete your own posts.' }
   }
 
+  // Deleting the post drops its recording rows; note the files first.
+  const audio = await audioRowsForPosts(admin, [id]).catch(() => [])
+
   const { error: deleteError, count } = await admin
     .from('posts')
     .delete({ count: 'exact' })
@@ -53,6 +57,8 @@ export async function deletePost(postId) {
       error: 'Could not delete this post. It may have already been removed.',
     }
   }
+
+  await deleteAudio(admin, audio).catch((err) => console.error('[article-audio]', err.message))
 
   // The front page rail caches its list server-side (see the route) — without
   // this, a deleted article kept showing there for up to its 60s cache window.

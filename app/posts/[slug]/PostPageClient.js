@@ -30,6 +30,7 @@ import { formatReadingTimeLabel } from '@/lib/getReadingTime'
 import { actorLabel, timeAgo } from '@/lib/notifFormat'
 import { profileHrefForIdentity } from '@/lib/contentLinks'
 import ArticleProse from '@/components/ArticleProse'
+import ArticleAudioPlayer from '@/components/ArticleAudioPlayer'
 import Avatar from '@/components/Avatar'
 import MoreStories from '@/components/MoreStories'
 import RoughUsd from '@/components/RoughUsd'
@@ -84,6 +85,7 @@ export default function PostPageClient({
   // is locked.
   hasLockedContent = true,
   initialAuthor,
+  audio = null, // { durationS } when the article has a recording
   initialAuthorAccountId = null,
   initialUnlockCount,
   initialCommentCount,
@@ -1087,6 +1089,14 @@ export default function PostPageClient({
                 </>
               )}
             </div>
+          ) : null}
+
+          {audio ? (
+            <ArticleAudioPlayer
+              postId={post.id}
+              durationS={audio.durationS}
+              mode={canViewFullPost || !hasLockedContent ? 'full' : 'sample'}
+            />
           ) : null}
 
           {showPaywall && hasPaywallMarker ? (

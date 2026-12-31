@@ -3,6 +3,7 @@ export const runtime = 'nodejs'
 import { NextResponse } from 'next/server'
 import { adminDb } from '@/lib/db'
 import { getAuthedAccount } from '@/lib/authHelpers'
+import { audioRowsForPosts, deleteAudio } from '@/lib/articleAudio'
 import { clearSessionCookie, getChallengeSession } from '@/lib/session'
 
 export async function DELETE() {
@@ -25,6 +26,13 @@ export async function DELETE() {
 
   const admin = adminDb()
 
+  // The RPC drops the recording rows with the articles; note the files first.
+  let audio = []
+  if (acct.authorId) {
+    const { data: posts } = await admin.from('posts').select('id').eq('author_id', acct.authorId)
+    audio = await audioRowsForPosts(admin, (posts ?? []).map((p) => p.id)).catch(() => [])
+  }
+
   // Hard-delete the account and ALL of its data in one transaction, in FK-safe
   // order (see sql/delete_account.sql). This replaces the old sequential
   // per-table DELETEs, which skipped the feed tables and — because feed_posts /
@@ -36,6 +44,8 @@ export async function DELETE() {
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 })
   }
+
+  await deleteAudio(admin, audio).catch((err) => console.error('[article-audio]', err.message))
 
   // log the user out (clear the session cookie)
   await clearSessionCookie()

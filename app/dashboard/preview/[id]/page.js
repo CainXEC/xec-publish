@@ -4,6 +4,8 @@ import FeedTopbar from '@/components/feed/FeedTopbar'
 import { FEED_CSS } from '@/components/feed/feedTheme'
 import { ARTICLE_CSS } from '@/app/posts/[slug]/articleTheme'
 import ArticleProse from '@/components/ArticleProse'
+import ArticleAudioPlayer from '@/components/ArticleAudioPlayer'
+import { latestAudio, unpaidAudioFee } from '@/lib/articleAudio'
 import { adminDb } from '@/lib/db'
 import { getAuthedAccount } from '@/lib/authHelpers'
 import { sanitizePostBodyHtml } from '@/lib/sanitizePostBodyHtml'
@@ -72,7 +74,9 @@ export default async function DraftPreviewPage({ params, searchParams }) {
   const lockedHtml = bodyLocked != null ? sanitizePostBodyHtml(bodyLocked, { images: 'all' }) : ''
   const publishPaid = post.publish_paid === true
   const unpaidPictures = unpaidArticleImages(post.body, post.paid_images).length
-  const feeDue = articlePublishFeeXec({ publishPaid, unpaidCount: unpaidPictures }) > 0
+  const audio = await latestAudio(supabase, post.id)
+  const audioFeeXec = unpaidAudioFee(audio?.paid ? null : audio)
+  const feeDue = articlePublishFeeXec({ publishPaid, unpaidCount: unpaidPictures, audioFeeXec }) > 0
   const priceLabel = Number(post.price_xec) > 0 ? Number(post.price_xec).toLocaleString() : null
 
   return (
@@ -101,7 +105,7 @@ export default async function DraftPreviewPage({ params, searchParams }) {
       {feeDue ? (
         <p className="feenote" role={paymentBlocked ? 'alert' : undefined}>
           {paymentBlocked ? 'Publishing was blocked: this draft’s fee hasn’t been paid. ' : ''}
-          {describeArticleFee({ publishPaid, unpaidCount: unpaidPictures })}{' '}
+          {describeArticleFee({ publishPaid, unpaidCount: unpaidPictures, audioFeeXec })}{' '}
           Pay it right here to go live — no need to return to the editor.
         </p>
       ) : null}
@@ -119,6 +123,10 @@ export default async function DraftPreviewPage({ params, searchParams }) {
               <span>Unknown author</span>
             )}
           </div>
+
+          {audio ? (
+            <ArticleAudioPlayer postId={post.id} durationS={audio.duration_s} mode="draft" />
+          ) : null}
 
           {hasPaywall ? (
             <>

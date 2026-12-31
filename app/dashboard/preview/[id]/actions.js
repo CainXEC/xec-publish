@@ -6,6 +6,7 @@ import { warmOgImageForPost } from '@/app/dashboard/warmOgImage'
 import { adminDb } from '@/lib/db'
 import { getAuthedAccount } from '@/lib/authHelpers'
 import { unpaidArticleImages } from '@/lib/articleImages'
+import { unpaidAudio } from '@/lib/articleAudio'
 
 export async function publishDraftPost(formData) {
   const rawId = formData.get('postId')
@@ -38,9 +39,13 @@ export async function publishDraftPost(formData) {
     redirect('/dashboard')
   }
 
-  // Pictures are paid for too (lib/articleImages): one added after the fee was
+  // Pictures and the recording are paid for too: one added after the fee was
   // paid has to be paid for before this draft goes live.
-  if (existing.publish_paid !== true || unpaidArticleImages(existing.body, existing.paid_images).length > 0) {
+  if (
+    existing.publish_paid !== true ||
+    unpaidArticleImages(existing.body, existing.paid_images).length > 0 ||
+    (await unpaidAudio(supabase, postId))
+  ) {
     // Plain <form action> — there's no client handler to hand a needsPayment
     // result to, so the outcome rides back to the preview page as a flag.
     redirect(`/dashboard/preview/${encodeURIComponent(postId)}?needsPayment=1`)

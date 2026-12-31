@@ -51,6 +51,9 @@ vi.mock('@/lib/db', () => ({
 }))
 
 const getAuthedAccount = vi.fn(async () => ({ authorId: 'author-1', accountId: 'acct-1' }))
+const unpaidAudio = vi.hoisted(() => vi.fn(async () => null))
+vi.mock('@/lib/articleAudio', () => ({ unpaidAudio }))
+
 vi.mock('@/lib/authHelpers', () => ({ getAuthedAccount }))
 
 const BODY = '<p>hello world, a meaningful body</p>'
@@ -107,6 +110,14 @@ describe('savePost published semantics', () => {
     })
     expect(res.ok).toBe(false)
     expect(res.needsPayment).toBe(true)
+  })
+
+  it('publish is gated on paying for the recording', async () => {
+    unpaidAudio.mockResolvedValueOnce({ id: 'rec-1', paid: false })
+    const { savePost } = await import('@/app/dashboard/savePost')
+    const res = await savePost({ forceId: 'post-1', nextPublished: true, title: 'T', body: BODY, priceXec: 100 })
+    expect(res).toMatchObject({ ok: false, needsPayment: true })
+    expect(db.state.lastUpdatePayload).toBeNull()
   })
 
   it('edit-mode save carries the explicit checkbox state (unpublish stays possible)', async () => {

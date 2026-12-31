@@ -54,6 +54,7 @@ vi.mock('@/lib/db', () => ({
   },
 }))
 vi.mock('@/lib/authorDisplayHandles', () => ({ displayHandlesByAuthorId: async () => ({}) }))
+vi.mock('@/lib/articleAudio', () => ({ paidAudio: async () => null }))
 vi.mock('@/lib/accountAuthorLink', () => ({ accountIdForAuthorId: async () => 'acct-1' }))
 
 import { getPublishedPostBySlug } from '@/lib/getPublishedPostBySlug'

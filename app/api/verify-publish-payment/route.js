@@ -10,11 +10,13 @@ import { adminDb } from '@/lib/db'
 import { getAuthedAccount } from '@/lib/authHelpers'
 import { CHRONIK_URLS } from '@/lib/ecash/chronikEndpoints'
 import { articlePublishFeeXec, unpaidArticleImages, withPaidImages } from '@/lib/articleImages'
+import { dropOtherAudio, unpaidAudio, unpaidAudioFee } from '@/lib/articleAudio'
 
 const chronik = new ChronikClient(CHRONIK_URLS)
 
 // What's owed is priced from the STORED body (lib/articleImages): the flat
-// 1,000 XEC fee on first publish, plus 1,000 XEC per picture not yet paid for.
+// 1,000 XEC fee on first publish, plus 1,000 XEC per picture not yet paid for,
+// plus the size-based fee for a recording not yet paid for (lib/articleAudio).
 // The payment's OP_RETURN commits to that same body's hash, so the price can't
 // drift between the Pay button and this check.
 const LOG_PREFIX = '[verify-publish-payment]'
@@ -87,12 +89,17 @@ export async function POST(request) {
 
     const publishPaid = post.publish_paid === true
     const unpaidPictures = unpaidArticleImages(post.body, post.paid_images)
-    // Published (fee paid) and every picture paid for: nothing owed.
-    if (publishPaid && unpaidPictures.length === 0) {
+    const newAudio = await unpaidAudio(admin, postId)
+    // Published (fee paid), and every picture and the recording paid for: nothing owed.
+    if (publishPaid && unpaidPictures.length === 0 && !newAudio) {
       return NextResponse.json({ already_paid: true }, { status: 200 })
     }
     const feeSats =
-      articlePublishFeeXec({ publishPaid, unpaidCount: unpaidPictures.length }) * 100
+      articlePublishFeeXec({
+        publishPaid,
+        unpaidCount: unpaidPictures.length,
+        audioFeeXec: unpaidAudioFee(newAudio),
+      }) * 100
 
     const { data: existingPublish, error: publishLookupError } = await admin
       .from('publishes')
@@ -185,7 +192,7 @@ export async function POST(request) {
         )
       }
     } else if (publishPaid) {
-      // Paying for added pictures is always a new-style payment: it must commit
+      // Paying for an added picture or recording is always a new-style payment: it must commit
       // to the body it pays for (the legacy bare-postId layout predates both).
       return NextResponse.json(
         { error: 'Payment OP_RETURN does not match this post' },
@@ -252,6 +259,17 @@ export async function POST(request) {
       return NextResponse.json({ error: insertError.message }, { status: 500 })
     }
 
+    if (newAudio) {
+      const { error: audioError } = await admin
+        .from('article_audio')
+        .update({ paid: true })
+        .eq('id', newAudio.id)
+      if (audioError) {
+        if (inserted?.id) await admin.from('publishes').delete().eq('id', inserted.id)
+        return NextResponse.json({ error: audioError.message }, { status: 500 })
+      }
+    }
+
     const { error: updateError } = await admin
       .from('posts')
       .update({
@@ -265,8 +283,14 @@ export async function POST(request) {
       if (inserted?.id) {
         await admin.from('publishes').delete().eq('id', inserted.id)
       }
+      if (newAudio) {
+        await admin.from('article_audio').update({ paid: false }).eq('id', newAudio.id)
+      }
       return NextResponse.json({ error: updateError.message }, { status: 500 })
     }
+
+    // The recording this one replaces has done its job.
+    if (newAudio) await dropOtherAudio(admin, postId, newAudio.id)
 
     return NextResponse.json({ paid: true }, { status: 200 })
   } catch (err) {

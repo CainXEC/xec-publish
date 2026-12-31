@@ -11,7 +11,14 @@ const A = 'a'.repeat(64)
 const B = 'b'.repeat(64)
 const slot = (h) => `<div class="pimg-slot" data-image="${h}"></div>`
 
-const state = vi.hoisted(() => ({ post: null, tx: null, postUpdate: null, publishInsert: null }))
+const state = vi.hoisted(() => ({ post: null, tx: null, postUpdate: null, publishInsert: null, audio: null, audioPaid: null }))
+
+const dropOtherAudio = vi.hoisted(() => vi.fn(async () => {}))
+vi.mock('@/lib/articleAudio', async (original) => ({
+  ...(await original()),
+  unpaidAudio: async () => state.audio,
+  dropOtherAudio,
+}))
 
 vi.mock('@/lib/db', () => ({
   adminDb: () => ({
@@ -23,6 +30,16 @@ vi.mock('@/lib/db', () => ({
             state.postUpdate = payload
             return { eq: async () => ({ error: null }) }
           },
+        }
+      }
+      if (table === 'article_audio') {
+        return {
+          update: (payload) => ({
+            eq: async (_col, id) => {
+              state.audioPaid = { id, ...payload }
+              return { error: null }
+            },
+          }),
         }
       }
       // publishes: txid reuse lookup + insert
@@ -78,6 +95,9 @@ describe('/api/verify-publish-payment — pictures', () => {
     process.env.PLATFORM_XEC_ADDRESS = PLATFORM
     state.postUpdate = null
     state.publishInsert = null
+    state.audio = null
+    state.audioPaid = null
+    dropOtherAudio.mockClear()
   })
 
   it('first publish without pictures: exactly 1,000 XEC, as before', async () => {
@@ -126,6 +146,30 @@ describe('/api/verify-publish-payment — pictures', () => {
     expect(status).toBe(200)
     expect(data.already_paid).toBe(true)
     expect(state.postUpdate).toBeNull()
+  })
+
+  it('a 19.2 MB recording adds 10,000 XEC to a first publish and is marked paid', async () => {
+    const body = '<p>words</p>'
+    state.post = { id: 'post-1', author_id: 'author-1', publish_paid: false, body, paid_images: [] }
+    state.audio = { id: 'rec-1', paid: false, bytes: 19_200_000 }
+    state.tx = payment(body, 1000)
+    expect((await verify()).status).toBe(400)
+    expect(state.audioPaid).toBeNull()
+
+    state.tx = payment(body, 11_000)
+    expect((await verify()).data.paid).toBe(true)
+    expect(state.audioPaid).toEqual({ id: 'rec-1', paid: true })
+    expect(dropOtherAudio).toHaveBeenCalledWith(expect.anything(), 'post-1', 'rec-1')
+  })
+
+  it('a small recording added to a published article costs the 1,000 XEC minimum', async () => {
+    const body = '<p>words</p>'
+    state.post = { id: 'post-1', author_id: 'author-1', publish_paid: true, body, paid_images: [] }
+    state.audio = { id: 'rec-1', paid: false, bytes: 900_000 }
+    state.tx = payment(body, 1000)
+    expect((await verify()).data.paid).toBe(true)
+    expect(state.publishInsert.amount_sats).toBe(100_000)
+    expect(state.audioPaid).toEqual({ id: 'rec-1', paid: true })
   })
 
   it('a picture payment must commit to the current body', async () => {

@@ -55,6 +55,17 @@ describe('articleImages', () => {
     expect(articlePublishFeeXec({ publishPaid: true, unpaidCount: 2 })).toBe(2000)
   })
 
+  it('adds the fee for a recording, and says so', () => {
+    expect(articlePublishFeeXec({ publishPaid: false, unpaidCount: 2, audioFeeXec: 2500 })).toBe(5500)
+    expect(articlePublishFeeXec({ publishPaid: true, unpaidCount: 0, audioFeeXec: 2500 })).toBe(2500)
+    expect(describeArticleFee({ publishPaid: false, unpaidCount: 0, audioFeeXec: 10_000 })).toBe(
+      'Publishing costs 1,000 XEC, plus 10,000 XEC for the recording: 11,000 XEC.',
+    )
+    expect(describeArticleFee({ publishPaid: true, unpaidCount: 1, audioFeeXec: 2500 })).toMatch(
+      /^The picture and the recording you added cost 3,500 XEC\./,
+    )
+  })
+
   it('adds what a payment covered to the paid list', () => {
     expect(withPaidImages([A], [B, A])).toEqual([A, B, A])
     expect(withPaidImages(null, [A, 'junk'])).toEqual([A])

@@ -31,6 +31,7 @@ import { setTranslation, setArticleIntent } from '@/lib/translateStore'
 import { fetchTranslation } from '@/lib/translateClient'
 import { ARTICLE_CSS } from '@/app/posts/[slug]/articleTheme'
 import ArticleProse from '@/components/ArticleProse'
+import ArticleAudioPlayer from '@/components/ArticleAudioPlayer'
 import Avatar from '@/components/Avatar'
 import { actorLabel, timeAgo } from '@/lib/notifFormat'
 import { profileHrefForIdentity } from '@/lib/contentLinks'
@@ -341,6 +342,14 @@ export default function HomeReader({ slug, onClose, onOpenStory = null, backLabe
                 </>
               )}
             </div>
+          ) : null}
+
+          {d.audio ? (
+            <ArticleAudioPlayer
+              postId={d.postId}
+              durationS={d.audio.durationS}
+              mode={d.unlocked || !d.hasLockedContent ? 'full' : 'sample'}
+            />
           ) : null}
 
           {/* Server-prepared HTML: public part only unless this viewer is

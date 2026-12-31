@@ -6,12 +6,14 @@ import { adminDb } from '@/lib/db'
 import { getAuthedAccount } from '@/lib/authHelpers'
 import { encodeFeedOpReturnRaw, contentHashHex, FEED_ACTION } from '@/lib/feedProtocol'
 import { articlePublishFeeXec, unpaidArticleImages } from '@/lib/articleImages'
+import { unpaidAudio, unpaidAudioFee } from '@/lib/articleAudio'
 
 // GET /api/publish/prepare?postId=<uuid>
 //
 // Returns the POWR publish envelope (OP_6) the paywall should hand to Cashtab,
 // and what to pay: `feeXec` = the flat 1,000 XEC publish fee (first publish only)
-// plus 1,000 XEC per picture not yet paid for (lib/articleImages). Both the
+// plus 1,000 XEC per picture (lib/articleImages) and the size-based fee for a
+// recording (lib/articleAudio) not yet paid for. Both the
 // contentHash and the fee are computed here from the CANONICAL stored body so
 // they always match what verify-publish-payment recomputes — the client never
 // hashes or prices, so there's no client/server drift. Authed to the owning
@@ -61,10 +63,16 @@ export async function GET(request) {
 
   const publishPaid = post.publish_paid === true
   const unpaidPictures = unpaidArticleImages(post.body, post.paid_images).length
-  const feeXec = articlePublishFeeXec({ publishPaid, unpaidCount: unpaidPictures })
+  let audioFeeXec
+  try {
+    audioFeeXec = unpaidAudioFee(await unpaidAudio(admin, post.id))
+  } catch (err) {
+    return NextResponse.json({ error: err.message }, { status: 500 })
+  }
+  const feeXec = articlePublishFeeXec({ publishPaid, unpaidCount: unpaidPictures, audioFeeXec })
 
   return NextResponse.json(
-    { ok: true, opReturnRaw, feeXec, publishPaid, unpaidPictures },
+    { ok: true, opReturnRaw, feeXec, publishPaid, unpaidPictures, audioFeeXec },
     { status: 200 },
   )
 }

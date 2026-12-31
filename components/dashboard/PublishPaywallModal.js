@@ -14,8 +14,8 @@ import {
 import { describeArticleFee } from '@/lib/articleImages'
 
 // What to pay comes from /api/publish/prepare (lib/articleImages): the flat
-// 1,000 XEC publish fee on first publish, plus 1,000 XEC per picture not yet paid
-// for — priced from the same stored body the server re-checks, never here.
+// 1,000 XEC publish fee on first publish, plus 1,000 XEC per picture and a
+// size-based fee for the recording, if not yet paid for — priced from the same stored body the server re-checks, never here.
 
 export default function PublishPaywallModal({
   isOpen,
@@ -28,7 +28,7 @@ export default function PublishPaywallModal({
   const [payError, setPayError] = useState(null)
   const [waiting, setWaiting] = useState(false)
   const [opReturnRaw, setOpReturnRaw] = useState('')
-  // { feeXec, publishPaid, unpaidPictures } from the prepare call, or null.
+  // { feeXec, publishPaid, unpaidCount, audioFeeXec } from the prepare call, or null.
   const [fee, setFee] = useState(null)
   const feeXec = fee?.feeXec ?? 0
   const pollRef = useRef(null)
@@ -106,7 +106,8 @@ export default function PublishPaywallModal({
           setFee({
             feeXec: priced,
             publishPaid: data.publishPaid === true,
-            unpaidPictures: Number(data.unpaidPictures) || 0,
+            unpaidCount: Number(data.unpaidPictures) || 0,
+            audioFeeXec: Number(data.audioFeeXec) || 0,
           })
           setPayError(null)
         } else {
@@ -437,6 +438,14 @@ export default function PublishPaywallModal({
 
   if (!isOpen) return null
 
+  // What a payment on an already-published article is for.
+  const additions = [
+    fee?.unpaidCount > 0 ? 'pictures' : null,
+    fee?.audioFeeXec > 0 ? 'recording' : null,
+  ]
+    .filter(Boolean)
+    .join(' and ')
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
@@ -449,7 +458,7 @@ export default function PublishPaywallModal({
           id="publish-paywall-title"
           className="text-lg font-semibold text-[#1a1c17] dark:text-zinc-50"
         >
-          {fee?.publishPaid ? 'Pay for your pictures' : 'Pay to publish'}
+          {fee?.publishPaid ? `Pay for your ${additions}` : 'Pay to publish'}
         </h2>
         {waiting ? (
           <div className="flex flex-col items-center gap-3 py-6 text-center">
@@ -457,13 +466,13 @@ export default function PublishPaywallModal({
             <p className="text-sm font-medium text-[#3a3d33] dark:text-zinc-300">Waiting for payment...</p>
             <p className="text-xs text-[#5e6155] dark:text-zinc-400">
               {fee?.publishPaid
-                ? 'Complete the payment in Cashtab to show your pictures.'
+                ? `Complete the payment in Cashtab to add your ${additions}.`
                 : 'Complete the payment in Cashtab to publish your post.'}
             </p>
           </div>
         ) : (
           <>
-            {fee && (fee.publishPaid || fee.unpaidPictures > 0) ? (
+            {fee && (fee.publishPaid || fee.unpaidCount > 0 || fee.audioFeeXec > 0) ? (
               <p className="mt-3 max-w-[30rem] text-sm leading-relaxed text-[#5e6155] dark:text-zinc-400">
                 {describeArticleFee(fee)}
               </p>

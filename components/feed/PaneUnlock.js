@@ -209,7 +209,7 @@ export default function PaneUnlock({ postId, priceXec, authorAddress, slug, onUn
 
   if (!cashtabUrl || !postId) {
     return (
-      <div className="hr-paywall">
+      <div className="hr-paywall" id="unlock">
         <p className="hr-lockline">{lockline}</p>
         <Link className="hr-unlock" href={`/posts/${slug}`}>
           {commentsOnly ? 'Unlock comments' : 'Unlock'} · {priceLabel}
@@ -220,7 +220,7 @@ export default function PaneUnlock({ postId, priceXec, authorAddress, slug, onUn
   }
 
   return (
-    <div className="hr-paywall">
+    <div className="hr-paywall" id="unlock">
       <p className="hr-lockline">{lockline}</p>
       {phase === 'idle' ? (
         <>

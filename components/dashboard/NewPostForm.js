@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
 import PublishPaywallModal from '@/components/dashboard/PublishPaywallModal'
+import ArticleAudioField from '@/components/dashboard/ArticleAudioField'
 import WriteReaderPreview from '@/components/dashboard/WriteReaderPreview'
 import WriteContextRail from '@/components/dashboard/WriteContextRail'
 import FeedTopbar from '@/components/feed/FeedTopbar'
@@ -84,6 +85,7 @@ export default function NewPostForm({
   const [focusMode, setFocusMode] = useState(false)
 
   const [submitting, setSubmitting] = useState(false)
+  const [audioBusy, setAudioBusy] = useState(false)
   const [submitError, setSubmitError] = useState(null)
   const [autosaveStatus, setAutosaveStatus] = useState(() =>
     editingPostId ? 'Saved' : 'Draft not yet saved',
@@ -134,6 +136,20 @@ export default function NewPostForm({
   const goToDashboard = useCallback(() => {
     window.location.assign('/dashboard')
   }, [])
+
+  // A recording hangs off a saved article, so a brand-new one is saved first.
+  // Returns the post id, or throws with a message for the author.
+  const ensureSaved = useCallback(async () => {
+    if (autosaveIdRef.current) return autosaveIdRef.current
+    if (!title.trim()) throw new Error('Give the article a title first.')
+    if (autosaveTimerRef.current) {
+      clearTimeout(autosaveTimerRef.current)
+      autosaveTimerRef.current = null
+    }
+    const result = await persistDraft()
+    if (!result?.ok || !result.id) throw new Error(result?.error || 'Could not save the draft.')
+    return result.id
+  }, [persistDraft, title])
 
   const handlePublishPaymentConfirmed = useCallback(async () => {
     setPublishPaid(true)
@@ -423,6 +439,12 @@ export default function NewPostForm({
               />
             </div>
 
+            <ArticleAudioField
+              postId={editingPostId}
+              ensureSaved={ensureSaved}
+              onBusyChange={setAudioBusy}
+            />
+
             <div className="pf-field">
               <label htmlFor="price_xec" className="pf-label">
                 Price in XEC
@@ -464,14 +486,16 @@ export default function NewPostForm({
               </p>
             ) : null}
 
-            <button type="submit" disabled={submitting} className="btn pf-submit">
+            <button type="submit" disabled={submitting || audioBusy} className="btn pf-submit">
               {submitting
                 ? 'Saving…'
-                : isEditMode
-                  ? 'Save changes'
-                  : published
-                    ? 'Create post'
-                    : 'Save draft'}
+                : audioBusy
+                  ? 'Uploading audio…'
+                  : isEditMode
+                    ? 'Save changes'
+                    : published
+                      ? 'Create post'
+                      : 'Save draft'}
             </button>
           </form>
         </section>

@@ -65,6 +65,7 @@ export async function GET(_req, { params }) {
       unlocked: entitled,
       hasPaywall: Boolean(cached.hasPaywall),
       hasLockedContent: Boolean(cached.hasLockedContent),
+      audio: cached.audio ?? null,
       priceXec: p.price_xec ?? null,
       readMinutes: p.reading_time_minutes ?? null,
       publishedAt: p.published_at ?? p.created_at ?? null,

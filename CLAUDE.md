@@ -138,6 +138,11 @@ https://ecashskill.vercel.app/skills/SKILL.md
   lib/avatarRef.js. Render with components/Avatar.js.
 - Platform fee 6% (author receives 94%). Platform address:
   ecash:qrw35trzq7hagejru2h3eqf5eyhxxmg4cul69u7am3
+- Article recordings (lib/articleAudio.js, sql/article_audio.sql): one MP3 per
+  article, 500 XEC per MB (1,000 minimum) through the publish payment. PRIVATE bucket `article-audio`;
+  app/api/posts/audio streams the sound through our server and checks the listener
+  on every request: the full file for whoever can read the full article, a
+  server-cut 30s sample for everyone else. Never send a storage link to a browser.
 - Paywall: locked content must NEVER reach the client
   (splitPostBodyAtPaywall / verifyPostReaderEntitlement on the server).
 - Search (sql/search.sql): posts.search_tsv is a GENERATED column that splits

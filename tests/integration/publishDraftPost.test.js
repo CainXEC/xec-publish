@@ -45,6 +45,9 @@ vi.mock('@/lib/db', () => ({
 }))
 
 const getAuthedAccount = vi.fn(async () => ({ authorId: 'author-1', accountId: 'acct-1' }))
+const unpaidAudio = vi.hoisted(() => vi.fn(async () => null))
+vi.mock('@/lib/articleAudio', () => ({ unpaidAudio }))
+
 vi.mock('@/lib/authHelpers', () => ({ getAuthedAccount }))
 
 // Mirror next/navigation's real control flow: redirect() throws, so nothing
@@ -100,6 +103,14 @@ describe('publishDraftPost publish-fee gate', () => {
     expect(target).toBe('/dashboard/preview/post-1?needsPayment=1')
     expect(db.state.lastUpdatePayload).toBeNull()
     expect(warmOgImageForPost).not.toHaveBeenCalled()
+  })
+
+  it('an unpaid recording blocks publishing', async () => {
+    unpaidAudio.mockResolvedValueOnce({ id: 'rec-1', paid: false })
+    const { publishDraftPost } = await import('@/app/dashboard/preview/[id]/actions')
+    const target = await redirectTargetOf(publishDraftPost(makeFormData({ postId: 'post-1' })))
+    expect(target).toBe('/dashboard/preview/post-1?needsPayment=1')
+    expect(db.state.lastUpdatePayload).toBeNull()
   })
 
   it('paid draft publishes and stamps published_at', async () => {
