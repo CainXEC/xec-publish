@@ -1938,6 +1938,11 @@ html:not(.dark) .pow-feed .topbar{background:rgba(246,244,237,.85);}
 .pow-feed .readerhost.pow-article{width:auto;margin:0;min-height:0;background:none;padding:0;}
 .pow-feed .hr-title{font-size:36px;line-height:1.18;color:var(--text);margin:4px 0 12px;font-weight:400;text-wrap:balance;}
 .pow-feed .hr-meta{font-size:11.5px;color:var(--dim);margin:0 0 24px;}
+/* An audio player sits close to the byline above it and the text below it. */
+.pow-feed .hr-meta:has(+ .aplayer){margin-bottom:0;}
+/* No picture in the byline: its text ends a little above the bottom of its line. */
+.pow-feed .hr-meta:has(+ .aplayer):not(:has(.pfp)){margin-bottom:-4px;}
+.pow-feed .readerhost .aplayer + .prose{margin-top:5px;}
 .pow-feed .hr-author{font-weight:700;color:var(--hc);}
 .pow-feed a.hr-author:hover{text-decoration:underline;text-underline-offset:2px;}
 .pow-feed .hr-jump{background:none;border:none;padding:0;margin:0;font:inherit;color:inherit;

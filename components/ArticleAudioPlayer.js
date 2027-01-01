@@ -179,7 +179,7 @@ function Player({ postId, durationS, mode, version = '' }) {
 }
 
 const PLAYER_CSS = `
-.aplayer{display:flex;align-items:center;gap:14px;margin:18px 0 0;padding:12px 14px;border:1px solid var(--line);
+.aplayer{display:flex;align-items:center;gap:14px;margin:12px 0 0;padding:12px 14px;border:1px solid var(--line);
   border-radius:12px;background:var(--panel);color:var(--text);}
 .aplayer-play{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;cursor:pointer;
   border:1px solid var(--neon);background:transparent;color:var(--neon);transition:background .15s,color .15s;}

@@ -99,9 +99,11 @@ export const ARTICLE_CSS = `
 
 /* ---- sections ---- */
 .pow-article .section{margin:26px 0 0;border-top:1px solid var(--line);padding-top:26px;}
-/* Under an audio player, whose own box is divider enough: no line, one small gap. */
-.pow-article .aplayer + .section{margin-top:22px;border-top:0;padding-top:0;}
+/* Under an audio player, whose own box is divider enough: no line, and the same small
+   gap as above it. The text's own line height makes up the rest of these numbers. */
+.pow-article .aplayer + .section{margin-top:5px;border-top:0;padding-top:0;}
 .pow-article .aplayer + .section > .prose:first-child{margin-top:0;}
+.pow-article .aplayer + .section > .preview-head:first-child{margin-top:12px;}
 .pow-article .preview-head{margin:0;font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);}
 
 /* ---- prose body: kept high-contrast + readable ---- */
