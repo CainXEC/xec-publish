@@ -418,11 +418,16 @@ export default function ArticleRail({
   return (
     <div className={`npaper${roomy ? ' npaper-roomy' : ''}`} ref={rootRef}>
       <div className="np-head">
-        <div className="np-mast">The front page</div>
-        {expandButton}
-        {expanded ? <CopyLinkButton path={FRONT_PAGE_PATH} /> : null}
-        <FrontPageClock />
-        {roomy ? null : <div className="np-filterbar">{Filter}</div>}
+        {/* Two halves when it fills the screen: the second sits over the last column. */}
+        <div className="np-head-l">
+          <div className="np-mast">The front page</div>
+          <FrontPageClock />
+          {expanded ? <CopyLinkButton path={FRONT_PAGE_PATH} /> : null}
+        </div>
+        <div className="np-head-r">
+          {roomy ? null : <div className="np-filterbar">{Filter}</div>}
+          {expandButton}
+        </div>
       </div>
       {roomy ? (
         <>

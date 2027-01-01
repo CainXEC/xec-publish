@@ -1807,14 +1807,20 @@ html:not(.dark) .pow-feed .topbar{background:rgba(246,244,237,.85);}
   .pow-feed.paper-wide .topbar .livepill{display:none;}
 
   .pow-feed.paper-wide .npaper{margin-top:8px;min-height:calc(100% - 8px);display:flex;flex-direction:column;padding:0 24px 12px;}
-  .pow-feed.paper-wide .np-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:20px;
-    margin:0 -24px;padding:5px 24px;background:var(--panel2);border-bottom:1px solid var(--line);
-    border-radius:13px 13px 0 0;}
+  /* The heading uses the list's own columns (see .np-list), so the filter starts on
+     the last column's line at every width. */
+  .pow-feed.paper-wide :is(.np-head,.np-list){display:grid;grid-template-columns:repeat(auto-fill,minmax(356px,1fr));margin:0 -24px;}
+  .pow-feed.paper-wide .np-head{position:sticky;top:0;z-index:2;
+    padding:5px 0;background:var(--panel2);border-bottom:1px solid var(--line);border-radius:13px 13px 0 0;}
+  .pow-feed.paper-wide :is(.np-head-l,.np-head-r){display:flex;align-items:center;min-width:0;}
+  .pow-feed.paper-wide .np-head-l{grid-column:1/-2;gap:20px;padding:0 20px 0 24px;}
+  .pow-feed.paper-wide .np-head-r{grid-column:-2/-1;gap:10px;margin-left:-1px;padding-right:8px;}
   .pow-feed.paper-wide .np-mast{padding:0;border:0;font-size:15px;white-space:nowrap;}
   .pow-feed.paper-wide .np-date{margin:0;padding:0;border:0;flex:1;text-align:left;}
-  .pow-feed.paper-wide .np-filterbar{padding:0;border:0;width:300px;order:1;}
-  .pow-feed.paper-wide .np-head .hr-open{order:1;background:none;font:inherit;font-size:12px;cursor:pointer;min-width:72px;}
-  .pow-feed.paper-wide .np-expand{position:static;order:2;font-size:12px;color:var(--cyan);border:1px solid var(--line);
+  .pow-feed.paper-wide .np-filterbar{padding:0;border:0;flex:1;min-width:0;}
+  .pow-feed.paper-wide .np-filter{letter-spacing:.1em;}
+  .pow-feed.paper-wide .np-head .hr-open{background:none;font:inherit;font-size:12px;cursor:pointer;min-width:72px;text-align:right;}
+  .pow-feed.paper-wide .np-expand{position:static;flex:none;font-size:12px;color:var(--cyan);border:1px solid var(--line);
     border-radius:9px;padding:7px 12px;}
   .pow-feed.paper-wide .np-expand:hover{border-color:var(--cyan);color:var(--cyan);}
   /* The big spot takes two columns and two rows; the list flows around it. */
@@ -1828,8 +1834,7 @@ html:not(.dark) .pow-feed .topbar{background:rgba(246,244,237,.85);}
   .pow-feed.paper-wide .np-top .np-top-go{display:block;margin:16px 0 0;font-size:14px;}
   /* Newspaper rules: every story draws its own left and bottom line, edge to edge, so
      they meet. The list clips the left line of the first column. */
-  .pow-feed.paper-wide .np-list{flex:1;display:grid;grid-template-columns:repeat(auto-fill,minmax(356px,1fr));
-    align-content:start;margin:0 -24px;overflow:clip;}
+  .pow-feed.paper-wide .np-list{flex:1;align-content:start;overflow:clip;}
   .pow-feed.paper-wide .np-list>*{position:relative;margin-left:-1px;padding:20px 24px 22px;
     border-left:1px solid var(--line);border-bottom:1px solid var(--line);transition:background .15s;}
   /* The whole box opens the story. Rows are one link already; the lead is two, so its
