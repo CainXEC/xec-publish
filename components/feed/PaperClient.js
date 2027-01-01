@@ -18,7 +18,7 @@ export default function PaperClient({ signedIn = false, isAuthor = false }) {
       <style>{FEED_CSS}</style>
       <FeedTopbar signedIn={signedIn} isAuthor={isAuthor} />
       <main className="wrap" style={{ paddingTop: '18px' }}>
-        <ArticleRail minWidth={0} />
+        <ArticleRail minWidth={0} roomy />
       </main>
     </div>
   )

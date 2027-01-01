@@ -8,7 +8,8 @@
 //                      being unlocked a lot right now ranks on that alone,
 //                      whatever its age. #1 is the hero.
 //    latest          → newest published first (published_at ?? created_at), no
-//                      read filter — a plain chronology.
+//                      read filter — a plain chronology. Its first page also
+//                      carries `top`, the story for the big spot above it.
 //  `?cursor=` is the previous response's nextCursor: the page after it (see
 //  lib/articleRailPaging.ts). nextCursor is null on the last page.
 //
@@ -20,7 +21,7 @@
 // =============================================================================
 
 import { NextResponse } from "next/server";
-import { cachedRanking, cachedStories, withoutBlocked, type RailStory } from "@/lib/articleRail";
+import { cachedRanking, cachedStories, cachedTopStory, withoutBlocked, type RailStory } from "@/lib/articleRail";
 import { parseRailCursor, railPage, type RailRange } from "@/lib/articleRailPaging";
 
 export const runtime = "nodejs";
@@ -40,14 +41,20 @@ export async function GET(request: Request) {
 
   let list: RailStory[];
   let nextCursor: string | null;
+  let top: RailStory | null = null;
   try {
     const page = railPage(await cachedRanking(range), range, cursor);
     nextCursor = page.nextCursor;
-    list = await cachedStories(page.entries, range);
+    [list, top] = await Promise.all([
+      cachedStories(page.entries, range),
+      // Extra, so a failure here mustn't cost the reader the list.
+      range === "latest" && !cursor ? cachedTopStory().catch(() => null) : null,
+    ]);
   } catch (e) {
     console.error("[articles/rail]", e);
     return NextResponse.json({ ok: false, error: "Couldn't load articles" }, { status: 503 });
   }
 
-  return NextResponse.json({ ok: true, range, stories: await withoutBlocked(list), nextCursor });
+  const [stories, shown] = await Promise.all([withoutBlocked(list), withoutBlocked(top ? [top] : [])]);
+  return NextResponse.json({ ok: true, range, stories, nextCursor, top: shown[0] ?? null });
 }

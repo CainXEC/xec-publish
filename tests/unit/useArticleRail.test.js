@@ -19,6 +19,7 @@ function Rail({ compact = false }) {
       { value: rail.range, onChange: (e) => rail.changeRange(e.target.value) },
       ['latest', 'all'].map((r) => createElement('option', { key: r, value: r }, r)),
     ),
+    rail.lead ? createElement('h1', null, `${rail.lead.label}: ${rail.lead.story.title}`) : null,
     (rail.stories ?? []).map((s) => createElement('p', { key: s.id }, s.title)),
     rail.hasMore
       ? createElement(
@@ -79,6 +80,7 @@ describe('front page endless scroll', () => {
           ok: true,
           stories: Array.from({ length: end - start }, (_, i) => story(start + i + 1)),
           nextCursor: end < TOTAL ? String(end) : null,
+          top: start === 0 && params.get('range') === 'latest' ? { id: 'top', title: 'Big one' } : null,
         }),
       }
     })
@@ -125,6 +127,16 @@ describe('front page endless scroll', () => {
     render(createElement(Rail))
     expect(titles()).toEqual(upTo(50))
     expect(screen.getByRole('combobox').value).toBe('all')
+  })
+
+  it('keeps the top story while scrolling on, and leads with #1 on a most-read list', async () => {
+    render(createElement(Rail))
+    await settle()
+    await reachEnd()
+    expect(screen.getByRole('heading').textContent).toBe('Top story: Big one')
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'all' } })
+    await settle()
+    expect(screen.getByRole('heading').textContent).toBe('Most unlocked of all time: Story 1')
   })
 
   it('refreshes a long list only once the reader is back at the top', async () => {

@@ -1769,6 +1769,23 @@ html:not(.dark) .pow-feed .topbar{background:rgba(246,244,237,.85);}
 }
 .pow-feed .npaper-top{margin-top:0;}
 
+/* ---- the big spot: the top story, or #1 on a most-read list ---- */
+.pow-feed .np-top-label{display:block;margin-bottom:5px;font-size:10.5px;color:var(--neon);}
+.pow-feed .np-top:not(.np-top-ranked) :is(.np-lead-by,.np-lead-teaser-link),
+.pow-feed .npaper-roomy .np-top :is(.np-lead-by,.np-lead-teaser-link),
+.pow-feed.paper-wide .np-top :is(.np-lead-by,.np-lead-teaser-link){margin-left:0;padding-left:0;}
+.pow-feed .np-top-ranked .np-top-label,.pow-feed .np-top-go{display:none;}
+.pow-feed .np-top-go{font-size:12.5px;color:var(--dim);}
+.pow-feed .np-top-go span{color:var(--cyan);}
+/* Set large on the Paper tab, edge to edge. */
+.pow-feed .npaper-roomy .np-top{margin:0 -16px;padding:18px 16px 20px;background:var(--panel);}
+.pow-feed .npaper-roomy .np-top .np-top-label{display:block;font-size:12px;margin-bottom:8px;}
+.pow-feed .npaper-roomy .np-top .np-lead-n{display:none;}
+.pow-feed .npaper-roomy .np-top .np-lead-h{font-size:30px;line-height:1.15;hyphens:manual;text-wrap:balance;}
+.pow-feed .npaper-roomy .np-top .np-by{margin-top:10px;font-size:12px;}
+.pow-feed .npaper-roomy .np-top .np-lead-teaser{font-size:16.5px;line-height:1.55;-webkit-line-clamp:7;}
+.pow-feed .npaper-roomy .np-top .np-top-go{display:block;margin:11px 0 0;}
+
 /* ---- the front page filling the screen (home, desktop; useWideFrontPage.js) ----
    The same list laid out as a grid of headlines with their opening lines, as many
    columns as fit. The feed stays mounted underneath, hidden, so leaving this view
@@ -1800,6 +1817,15 @@ html:not(.dark) .pow-feed .topbar{background:rgba(246,244,237,.85);}
   .pow-feed.paper-wide .np-expand{position:static;order:2;font-size:12px;color:var(--cyan);border:1px solid var(--line);
     border-radius:9px;padding:7px 12px;}
   .pow-feed.paper-wide .np-expand:hover{border-color:var(--cyan);color:var(--cyan);}
+  /* The big spot takes two columns and two rows; the list flows around it. */
+  .pow-feed.paper-wide .np-list>.np-top{grid-column:span 2;grid-row:span 2;padding:28px 32px 30px;background:var(--panel);}
+  .pow-feed.paper-wide .np-top .np-top-label{display:block;font-size:13px;margin-bottom:12px;}
+  .pow-feed.paper-wide .np-top .np-lead-n{display:none;}
+  .pow-feed.paper-wide .np-top .np-lead-h{font-size:clamp(36px,3.3vw,56px);line-height:1.1;hyphens:manual;text-wrap:balance;}
+  .pow-feed.paper-wide .np-top .np-by{margin-top:14px;font-size:13px;}
+  .pow-feed.paper-wide .np-top .np-lead-teaser-link{margin-top:18px;}
+  .pow-feed.paper-wide .npaper:not(.npaper-top) .np-top .np-lead-teaser.np-lead-teaser{font-size:20px;line-height:1.6;max-width:62ch;}
+  .pow-feed.paper-wide .np-top .np-top-go{display:block;margin:16px 0 0;font-size:14px;}
   /* Newspaper rules: every story draws its own left and bottom line, edge to edge, so
      they meet. The list clips the left line of the first column. */
   .pow-feed.paper-wide .np-list{flex:1;display:grid;grid-template-columns:repeat(auto-fill,minmax(356px,1fr));

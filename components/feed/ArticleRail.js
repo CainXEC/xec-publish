@@ -141,14 +141,16 @@ function storyFacts(story) {
   return facts.filter(Boolean).join(' · ')
 }
 
-// The #1 story as a hero: rank · big serif headline, then the byline below the
-// headline row, then a teaser.
-function Lead({ story, rank, now, onOpen, unlocksWhen }) {
+// The first story: headline, byline, then a teaser. With a `label` it's the one in
+// the big spot (`np-top`), set large on the full page and the Paper tab and small in
+// the side column. `rank` is null for the top story above "Latest", which isn't part
+// of the numbered list.
+function Lead({ story, rank = null, label = '', now, onOpen, unlocksWhen }) {
   const href = articleRouteFor(story.slug, story.legacy)
   const open = onOpen ? (e) => onOpen(e, story.slug) : undefined
   const preview = articlePreview(story.teaser)
   return (
-    <div className={`np-lead${now ? ' now' : ''}`} data-story={story.slug}>
+    <div className={`np-lead${now ? ' now' : ''}${label ? ' np-top' : ''}${label && rank ? ' np-top-ranked' : ''}`} data-story={story.slug}>
       <Link
         className="np-lead-hl"
         href={href}
@@ -156,8 +158,9 @@ function Lead({ story, rank, now, onOpen, unlocksWhen }) {
         {...(open ? warm(story.slug) : {})}
         data-no-navprogress={open ? '' : undefined}
       >
+        {label ? <span className="np-top-label">{label}</span> : null}
         <span className="np-lead-hrow">
-          <span className="np-lead-n">{rank}</span>
+          {rank ? <span className="np-lead-n">{rank}</span> : null}
           <span className="np-serif np-lead-h">{story.title}</span>
         </span>
         <Byline story={story} unlocksWhen={unlocksWhen} className="np-lead-by" />
@@ -171,6 +174,12 @@ function Lead({ story, rank, now, onOpen, unlocksWhen }) {
           data-no-navprogress={open ? '' : undefined}
         >
           <p className={`np-lead-teaser${preview ? '' : ' np-facts'}`}>{preview ?? storyFacts(story)}</p>
+          {label && preview ? (
+            <p className="np-top-go">
+              <span>Keep reading</span>
+              {storyFacts(story) ? ` · ${storyFacts(story)}` : ''}
+            </p>
+          ) : null}
         </Link>
       ) : null}
     </div>
@@ -234,12 +243,15 @@ export default function ArticleRail({
   // action (no button without it). See useWideFrontPage.js.
   expanded = false,
   onToggleExpanded = null,
+  // The Paper tab: a whole page to itself, so the top story is set large, with the
+  // filter under it beside the list it controls.
+  roomy = false,
 }) {
   // The front page only fetches where it can actually show — the rail above its
   // breakpoint, the compact reflow in the gap band below it.
   const [active, setActive] = useState(false)
   const liveRailOpen = useLiveRailOpen()
-  const { stories: loaded, range, changeRange, hasMore, more, loadMore, rootRef, moreRef } =
+  const { stories: loaded, lead: leadRaw, range, changeRange, hasMore, more, loadMore, rootRef, moreRef } =
     useArticleRail({ active, compact: variant === 'top', defaultRange: DEFAULT_RANGE })
   // Filling the screen, it has the whole desktop width to itself.
   const railMin = expanded ? DESKTOP_MIN : closedMinWidth != null && !liveRailOpen ? closedMinWidth : minWidth
@@ -289,7 +301,9 @@ export default function ArticleRail({
     return t ? { ...s, title: t } : s
   }
 
-  const stories = (loaded ?? []).map(withTitle)
+  const lead = leadRaw ? { ...leadRaw, story: withTitle(leadRaw.story) } : null
+  // The numbered list. The top story above "Latest" isn't repeated in it.
+  const stories = (loaded ?? []).map(withTitle).filter((s) => !lead || lead.ranked || s.id !== lead.story.id)
   const unlocksWhen = RANGE_BY_KEY[range]?.unlocksWhen ?? ''
 
   const Filter = (
@@ -316,28 +330,34 @@ export default function ArticleRail({
     </div>
   ) : null
 
-  // The list: hero (#1) + ranked rows. `compact` (the narrow reflow) shows a few
-  // rows then tucks the rest behind a native <details> so it doesn't run long
-  // above the feed.
-  const renderList = (onOpen, { compact = false } = {}) => {
-    const head = stories[0]
-    const rest = stories.slice(1)
+  const onOpen = variant === 'top' ? null : interceptOpen
+  const Top = lead ? (
+    <Lead
+      story={lead.story}
+      rank={lead.ranked ? 1 : null}
+      label={lead.label}
+      now={isNow(lead.story)}
+      onOpen={onOpen}
+      unlocksWhen={unlocksWhen}
+    />
+  ) : null
+
+  // The list under the lead. `compact` (the narrow reflow) shows a few rows then tucks
+  // the rest behind a native <details> so it doesn't run long above the feed.
+  const renderList = ({ compact = false } = {}) => {
+    const first = lead ? null : stories[0]
+    const rest = lead && !lead.ranked ? stories : stories.slice(1)
+    const from = lead && !lead.ranked ? 1 : 2
     const visibleRest = compact ? rest.slice(0, 5) : rest
     const hiddenRest = compact ? rest.slice(5) : []
     return (
       <>
-        <Lead
-          story={head}
-          rank={1}
-          now={isNow(head)}
-          onOpen={onOpen}
-          unlocksWhen={unlocksWhen}
-        />
+        {first ? <Lead story={first} rank={1} now={isNow(first)} onOpen={onOpen} unlocksWhen={unlocksWhen} /> : null}
         {visibleRest.map((s, i) => (
           <StoryRow
             key={s.id}
             story={s}
-            rank={i + 2}
+            rank={i + from}
             now={isNow(s)}
             onOpen={onOpen}
             unlocksWhen={unlocksWhen}
@@ -353,7 +373,7 @@ export default function ArticleRail({
                 <StoryRow
                   key={s.id}
                   story={s}
-                  rank={i + 2 + visibleRest.length}
+                  rank={i + from + visibleRest.length}
                   now={isNow(s)}
                   onOpen={onOpen}
                   unlocksWhen={unlocksWhen}
@@ -373,14 +393,8 @@ export default function ArticleRail({
     ? 'No stories yet.'
     : 'Nothing unlocked in this window yet — try “all time” or “Latest”.'
 
-  const body =
-    loaded === null ? (
-      <p className="np-empty">Setting the type…</p>
-    ) : stories.length === 0 ? (
-      <p className="np-empty">{emptyNote}</p>
-    ) : (
-      renderList(variant === 'top' ? null : interceptOpen, { compact: variant === 'top' })
-    )
+  const note = loaded === null ? 'Setting the type…' : stories.length === 0 && !lead ? emptyNote : null
+  const list = note ? <p className="np-empty">{note}</p> : renderList({ compact: variant === 'top' })
 
   const expandButton = onToggleExpanded ? <ExpandButton expanded={expanded} onToggle={onToggleExpanded} /> : null
 
@@ -392,7 +406,8 @@ export default function ArticleRail({
           {expandButton}
         </div>
         <div className="np-filterbar">{Filter}</div>
-        {body}
+        {note ? null : Top}
+        {list}
         <div className="np-foot">
           <Link href="/dashboard">Write and Publish for 1,000 XEC</Link>
         </div>
@@ -401,15 +416,24 @@ export default function ArticleRail({
   }
 
   return (
-    <div className="npaper" ref={rootRef}>
+    <div className={`npaper${roomy ? ' npaper-roomy' : ''}`} ref={rootRef}>
       <div className="np-head">
         <div className="np-mast">The front page</div>
         {expandButton}
         {expanded ? <CopyLinkButton path={FRONT_PAGE_PATH} /> : null}
         <FrontPageClock />
-        <div className="np-filterbar">{Filter}</div>
+        {roomy ? null : <div className="np-filterbar">{Filter}</div>}
       </div>
-      <div className="np-list">{body}</div>
+      {roomy ? (
+        <>
+          {Top}
+          <div className="np-filterbar">{Filter}</div>
+        </>
+      ) : null}
+      <div className="np-list">
+        {roomy || note ? null : Top}
+        {list}
+      </div>
       <div className="np-foot">
         <Link href="/dashboard">Write and Publish for 1,000 XEC</Link>
       </div>

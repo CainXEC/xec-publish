@@ -24,7 +24,22 @@ async function fetchStories(range, cursor = null) {
   const res = await fetch(`/api/articles/rail?range=${range}${at}`, { cache: 'no-store' })
   const j = await res.json()
   if (!j.ok) throw new Error(j.error || 'Failed to load articles')
-  return { range, stories: j.stories, nextCursor: j.nextCursor ?? null, pagedOn: cursor !== null }
+  return { range, stories: j.stories, nextCursor: j.nextCursor ?? null, pagedOn: cursor !== null, top: j.top ?? null }
+}
+
+const RANKED = {
+  '24h': 'Most unlocked in 24 hours',
+  '7d': 'Most unlocked in 7 days',
+  all: 'Most unlocked of all time',
+}
+
+/** The story for the big spot: above "Latest" it's the top story an admin
+ *  picked, if any; on a most-read list it's simply #1. */
+function leadOf({ range, top, stories }) {
+  if (range !== 'latest') {
+    return stories[0] ? { story: stories[0], ranked: true, label: RANKED[range] } : null
+  }
+  return top ? { story: top, ranked: false, label: 'Top story' } : null
 }
 
 export function useArticleRail({ active, compact, defaultRange }) {
@@ -79,7 +94,7 @@ export function useArticleRail({ active, compact, defaultRange }) {
       setData((prev) => {
         if (prev?.range !== range || prev.nextCursor !== nextCursor) return prev
         const have = new Set(prev.stories.map((s) => s.id))
-        return { ...page, stories: [...prev.stories, ...page.stories.filter((s) => !have.has(s.id))] }
+        return { ...page, top: prev.top, stories: [...prev.stories, ...page.stories.filter((s) => !have.has(s.id))] }
       })
       setMore('idle')
     } catch {
@@ -109,7 +124,7 @@ export function useArticleRail({ active, compact, defaultRange }) {
     if (column && recalled?.scrollTop) column.scrollTop = recalled.scrollTop
   }, [recalled])
   useEffect(() => {
-    if (!compact && active && data) rememberRail(data)
+    if (!compact && active && data?.stories) rememberRail(data)
   }, [compact, active, data])
   useEffect(() => {
     const column = columnOf(rootRef.current)
@@ -121,12 +136,15 @@ export function useArticleRail({ active, compact, defaultRange }) {
 
   const changeRange = (next) => {
     setRange(next)
-    setData(null) // show the skeleton instantly while the new lens loads
+    // Show the skeleton instantly while the new lens loads. The old lead is kept for
+    // the Paper tab, where the filter sits under it and would otherwise jump.
+    setData((prev) => (prev ? { range: next, stories: null, nextCursor: null, oldLead: prev.stories ? leadOf(prev) : prev.oldLead } : null))
     setMore('idle')
   }
 
   return {
     stories: data?.stories ?? null, // null until the first page is in
+    lead: data?.stories ? leadOf(data) : (data?.oldLead ?? null),
     range,
     changeRange,
     hasMore: nextCursor !== null,

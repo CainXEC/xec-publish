@@ -208,6 +208,19 @@ async function loadStories(entries: RailEntry[], range: RailRange): Promise<Rail
 export const cachedRanking = unstable_cache(loadRanking, ["articles-rail-ranking-by-author"], CACHE);
 export const cachedStories = unstable_cache(loadStories, ["articles-rail-stories"], CACHE);
 
+// The article an admin picked for the big spot above "Latest" (/admin/top-story), or
+// null. The page is complete without one, so a failed read (or sql/top_story.sql not
+// run yet) only means there isn't one this minute.
+async function loadTopStory(): Promise<RailStory | null> {
+  const { data, error } = await supabase.from("top_story").select("post_id").maybeSingle();
+  if (error && error.code !== "PGRST205") console.error("[top-story]", error.message);
+  if (!data) return null;
+  const [story] = await loadStories([{ id: data.post_id, at: 0, count: 0, by: null }], "latest");
+  return story ?? null;
+}
+
+export const cachedTopStory = unstable_cache(loadTopStory, ["articles-top-story"], CACHE);
+
 /** Drop stories by anyone the viewer has blocked (either direction).
  *
  *  Runs ON TOP of the shared cache — the same shape the feed uses

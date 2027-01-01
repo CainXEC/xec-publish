@@ -1032,6 +1032,11 @@ export default function PostPageClient({
               ) : null}
             </div>
             <div className="artbar-group">
+              {me?.isAdmin ? (
+                <Link href={`/admin/top-story?article=${encodeURIComponent(slug)}`} className="metaitem">
+                  Make top story
+                </Link>
+              ) : null}
               <button type="button" onClick={handleSharePow} className="metaitem">
                 Share to feed
               </button>
