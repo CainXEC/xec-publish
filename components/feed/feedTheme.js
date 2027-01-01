@@ -1765,10 +1765,29 @@ html:not(.dark) .pow-feed .topbar{background:rgba(246,244,237,.85);}
   .pow-feed.paper-wide .np-expand{position:static;order:2;font-size:12px;color:var(--cyan);border:1px solid var(--line);
     border-radius:9px;padding:7px 12px;}
   .pow-feed.paper-wide .np-expand:hover{border-color:var(--cyan);color:var(--cyan);}
-  .pow-feed.paper-wide .np-list{flex:1;display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));
-    column-gap:36px;align-content:start;}
-  .pow-feed.paper-wide .np-list>*{padding:20px 0 22px;border-bottom:1px solid var(--line);}
-  .pow-feed.paper-wide .np-list>.np-next,.pow-feed.paper-wide .np-list>.np-empty{grid-column:1/-1;border:0;padding:0;}
+  /* Newspaper rules: every story draws its own left and bottom line, edge to edge, so
+     they meet. The list clips the left line of the first column. */
+  .pow-feed.paper-wide .np-list{flex:1;display:grid;grid-template-columns:repeat(auto-fill,minmax(356px,1fr));
+    align-content:start;margin:0 -24px;overflow:clip;}
+  .pow-feed.paper-wide .np-list>*{position:relative;margin-left:-1px;padding:20px 24px 22px;
+    border-left:1px solid var(--line);border-bottom:1px solid var(--line);transition:background .15s;}
+  /* The whole box opens the story. Rows are one link already; the lead is two, so its
+     headline's link is stretched over the box. */
+  .pow-feed.paper-wide .np-lead-hl::after{content:'';position:absolute;inset:0;}
+  .pow-feed.paper-wide .np-list>.np-rank:focus-visible,
+  .pow-feed.paper-wide .np-list>.np-lead:has(:focus-visible){background:color-mix(in srgb,var(--neon) 6%,var(--panel2));}
+  .pow-feed.paper-wide .np-list>.np-rank:focus-visible{outline-offset:-3px;}
+  .pow-feed.paper-wide .np-rank:focus-visible .np-rank-h,
+  .pow-feed.paper-wide .np-lead:has(:focus-visible) .np-lead-h{color:var(--neon);}
+  @media (hover:hover){
+    .pow-feed.paper-wide .np-list>.np-rank:hover,
+    .pow-feed.paper-wide .np-list>.np-lead:hover{background:color-mix(in srgb,var(--neon) 6%,var(--panel2));}
+    .pow-feed.paper-wide .np-rank:hover .np-rank-h,
+    .pow-feed.paper-wide .np-lead:hover .np-lead-h{color:var(--neon);text-decoration:none;}
+    .pow-feed.paper-wide .np-rank:hover .np-rank-teaser,
+    .pow-feed.paper-wide .np-lead:hover .np-lead-teaser{color:var(--text);}
+  }
+  .pow-feed.paper-wide .np-list>.np-next,.pow-feed.paper-wide .np-list>.np-empty{grid-column:1/-1;border:0;margin:0;padding:0 24px;}
   .pow-feed.paper-wide .np-list>.np-next{height:64px;}
   .pow-feed.paper-wide .np-lead-h,.pow-feed.paper-wide .np-rank-h{font-size:19px;line-height:1.3;}
   .pow-feed.paper-wide .np-by{font-size:11.5px;margin-top:4px;}
