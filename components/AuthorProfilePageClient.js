@@ -15,6 +15,7 @@ import { FEED_CSS } from '@/components/feed/feedTheme'
 import { formatReadingTimeLabel } from '@/lib/getReadingTime'
 import { isSelectingWithin, wasDrag } from '@/lib/selectionGuard'
 import Avatar from '@/components/Avatar'
+import ViewsIcon from '@/components/ViewsIcon'
 
 function truncateAddress(addr) {
   const t = String(addr ?? '').trim()
@@ -280,7 +281,7 @@ function ArticleRow({ post, onOpen }) {
         {post.viewCount != null ? (
           <>
             <span className="artrow-sep" aria-hidden>·</span>
-            <span>👁 {post.viewCount.toLocaleString('en-US')} {post.viewCount === 1 ? 'view' : 'views'}</span>
+            <span><ViewsIcon /> {post.viewCount.toLocaleString('en-US')} {post.viewCount === 1 ? 'view' : 'views'}</span>
           </>
         ) : null}
         {readTime ? (

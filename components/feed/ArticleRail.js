@@ -31,6 +31,7 @@ import { articleRouteFor } from '@/lib/searchResults'
 import { getAllArticleIntents, ARTICLE_INTENTS_EVENT } from '@/lib/translateStore'
 import CopyLinkButton from '@/components/feed/CopyLinkButton'
 import { FRONT_PAGE_PATH } from '@/lib/frontPageLink'
+import ViewsIcon from '@/components/ViewsIcon'
 import { prefetchReader } from '@/lib/readerPrefetch'
 
 // Warm the reading pane's payload on hover/press so a click opens it instantly
@@ -126,7 +127,7 @@ function Byline({ story, unlocksWhen, className = '' }) {
       <span className="np-by-name">{story.author}</span>
       <Stat icon="🔓" n={story.count} noun="unlock" when={unlocksWhen} />
       <Stat icon="💬" n={story.comments} noun="comment" />
-      {story.views != null ? <Stat icon="👁" n={story.views} noun="view" /> : null}
+      {story.views != null ? <Stat icon={<ViewsIcon />} n={story.views} noun="view" /> : null}
     </span>
   )
 }

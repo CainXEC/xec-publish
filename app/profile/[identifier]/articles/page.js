@@ -6,6 +6,7 @@ import { formatReadingTimeLabel } from '@/lib/getReadingTime'
 import { getAuthedAccount } from '@/lib/authHelpers'
 import { FEED_CSS } from '@/components/feed/feedTheme'
 import FeedTopbar from '@/components/feed/FeedTopbar'
+import ViewsIcon from '@/components/ViewsIcon'
 
 // Reached via the next.config rewrite:  /@<identifier>/articles
 // The full list of an author's published articles, in the neon feed theme. A
@@ -75,7 +76,7 @@ function ArticleRow({ post }) {
         {post.viewCount != null ? (
           <>
             <span className="artrow-sep" aria-hidden>·</span>
-            <span>👁 {post.viewCount.toLocaleString('en-US')} {post.viewCount === 1 ? 'view' : 'views'}</span>
+            <span><ViewsIcon /> {post.viewCount.toLocaleString('en-US')} {post.viewCount === 1 ? 'view' : 'views'}</span>
           </>
         ) : null}
         {readTime ? (

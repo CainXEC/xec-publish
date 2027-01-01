@@ -7,6 +7,7 @@ import { FEED_CSS } from '@/components/feed/feedTheme'
 import FeedTopbar from '@/components/feed/FeedTopbar'
 import FeedPost from '@/components/feed/FeedPost'
 import UnlockIcon from '@/components/UnlockIcon'
+import ViewsIcon from '@/components/ViewsIcon'
 import PowRewardsCard from '@/components/dashboard/PowRewardsCard'
 import { formatReadingTimeLabel } from '@/lib/getReadingTime'
 import { supabase } from '@/lib/supabase-browser'
@@ -218,7 +219,7 @@ function DashboardPostCard({
             <span className="dashpost-price">{priceLabel} XEC</span>
             <span>{unlockStat}</span>
             {post.published && post.viewCount != null ? (
-              <span>👁 {post.viewCount.toLocaleString('en-US')} {post.viewCount === 1 ? 'view' : 'views'}</span>
+              <span><ViewsIcon /> {post.viewCount.toLocaleString('en-US')} {post.viewCount === 1 ? 'view' : 'views'}</span>
             ) : null}
             {readTime ? <span>{readTime}</span> : null}
             {dateLabel ? (
