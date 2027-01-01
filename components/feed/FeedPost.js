@@ -15,6 +15,7 @@ import FeedBody from '@/components/feed/FeedBody'
 import PostCopyLink from '@/components/feed/PostCopyLink'
 import PostManageIcons from '@/components/feed/PostManageIcons'
 import TranslateButton from '@/components/TranslateButton'
+import LineIcon from '@/components/LineIcon'
 import ViewCount from '@/components/ViewCount'
 import { usePostView } from '@/lib/viewTracker'
 import { isSelectingWithin, wasDrag } from '@/lib/selectionGuard'
@@ -526,7 +527,7 @@ export default function FeedPost({ post, onReplied, onQuoted, viewerAccountId = 
       ) : null}
       {repostedBy ? (
         <div className="repostedby">
-          <span aria-hidden className="reposticon">🔁</span> Reposted by{' '}
+          <span aria-hidden className="reposticon"><LineIcon name="repost" /></span> Reposted by{' '}
           {reposterIsHandle ? (
             <Link
               href={`/${reposterId}`}
@@ -711,7 +712,7 @@ export default function FeedPost({ post, onReplied, onQuoted, viewerAccountId = 
           aria-label="Reply"
           title="Reply"
         >
-          💬 {replyCount > 0 ? replyCount : ''}
+          <LineIcon name="comment" /> {replyCount > 0 ? replyCount : ''}
         </button>
         {!post.deleted ? (
           <EngagementBar

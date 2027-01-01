@@ -37,8 +37,10 @@ export const ARTICLE_CSS = `
 .pow-article .article{margin:0;}
 
 /* ---- article header ---- */
-.pow-article .arttitle{font-size:34px;line-height:1.2;font-weight:800;letter-spacing:.01em;color:var(--neon);
-  text-shadow:0 0 22px rgba(0,255,156,.3);margin:0;word-break:break-word;}
+/* The writer's words are set like print (title, prose, previews); what the site says
+   about them (byline, counts, buttons) stays in the terminal face. */
+.pow-article .arttitle{font-family:ui-serif,Georgia,'Times New Roman',serif;font-size:40px;line-height:1.15;
+  font-weight:400;color:var(--text);margin:0;overflow-wrap:break-word;text-wrap:balance;}
 /* Who and what, in one block: picture beside two lines (name, then the facts). */
 .pow-article .artwho{display:flex;align-items:center;gap:12px;margin:18px 0 0;}
 .pow-article .artwho-pic{flex:none;line-height:0;}
@@ -133,12 +135,9 @@ export const ARTICLE_CSS = `
   font-family:'JetBrains Mono', ui-monospace, monospace;}
 .pow-article .prose .pimg-slot.pimg-gone img{display:none;}
 .pow-article .prose .pimg-slot.pimg-gone::after{content:'Picture unavailable';}
-/* Book-style justified body text: the running text fills the column to BOTH
-   margins (a crisp right edge like the comment cards, not a ragged one).
-   hyphens:auto keeps the inter-word spacing even — important on the narrow
-   mobile column where justify alone would open big gaps. Headings, code and
-   lists stay left-aligned. */
-.pow-article .prose p:not(:where(.xembed p)){text-align:justify;hyphens:auto;}
+/* Body text lines up on the left only. Stretched to both edges, a phone's short
+   lines opened wide gaps between words. */
+.pow-article .prose p:not(:where(.xembed p)){text-align:start;}
 .pow-article .prose h1,.pow-article .prose h2,.pow-article .prose h3,
 .pow-article .prose h4{color:var(--text);line-height:1.3;margin:1.6em 0 .5em;font-weight:700;
   font-family:'JetBrains Mono',ui-monospace,monospace;}
@@ -433,7 +432,7 @@ html:not(.dark) .pow-article .commentitem.pow-jump{animation-name:pow-comment-in
 .pow-article .commentmanualrow input:focus{border-color:var(--cyan);}
 
 @media (prefers-reduced-motion:reduce){.pow-article *{transition:none!important;animation:none!important;}}
-@media (max-width:480px){.pow-article .arttitle{font-size:27px;}
+@media (max-width:480px){.pow-article .arttitle{font-size:31px;}
   /* room for the price and its rough dollar figure on one line */
   .pow-article .hr-unlock{padding-left:14px;padding-right:14px;}}
 

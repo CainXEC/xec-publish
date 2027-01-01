@@ -34,6 +34,7 @@ import ArticleAudioPlayer from '@/components/ArticleAudioPlayer'
 import Avatar from '@/components/Avatar'
 import MoreStories from '@/components/MoreStories'
 import RoughUsd from '@/components/RoughUsd'
+import LineIcon from '@/components/LineIcon'
 import ViewCount from '@/components/ViewCount'
 import { useArticleView } from '@/lib/viewTracker'
 
@@ -983,14 +984,14 @@ export default function PostPageClient({
                   aria-expanded={unlockersOpen}
                   title="See who unlocked this article"
                 >
-                  🔓 <span>{unlockCount ?? '–'}</span>
+                  <LineIcon name="unlock" /> <span>{unlockCount ?? '–'}</span>
                   <span className="unlockers-caret" aria-hidden>
                     {unlockersOpen ? '▲' : '▼'}
                   </span>
                 </button>
               ) : (
                 <span className="metaitem" title="Unlocks">
-                  🔓 <span>{unlockCount ?? '–'}</span>
+                  <LineIcon name="unlock" /> <span>{unlockCount ?? '–'}</span>
                 </span>
               )}
 
@@ -1006,7 +1007,7 @@ export default function PostPageClient({
                 className="metaitem"
                 title="Comments"
               >
-                💬 <span>{commentCount ?? '–'}</span>
+                <LineIcon name="comment" /> <span>{commentCount ?? '–'}</span>
               </button>
 
               <ViewCount count={viewCount} className="metaitem" />

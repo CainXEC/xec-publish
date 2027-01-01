@@ -1,5 +1,6 @@
 'use client'
 
+import LineIcon from '@/components/LineIcon'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import HandleCardImage from '@/components/HandleCardImage'
@@ -81,7 +82,7 @@ export default function QuotedEmbed({ post, interactive = true, onOpenThread = n
           content, not a plain quote. */}
       {post.forumSlug ? (
         <div className="qforum">
-          <span aria-hidden>{post.isForumComment ? '💬' : '📌'}</span>{' '}
+          <span aria-hidden>{post.isForumComment ? <LineIcon name="comment" /> : '📌'}</span>{' '}
           {post.isForumComment ? 'Comment in' : 'Post in'}{' '}
           <span className="qforum-slug">/f/{post.forumSlug}</span>
         </div>

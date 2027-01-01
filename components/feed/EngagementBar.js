@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import LineIcon from '@/components/LineIcon'
 import { useReactionPayment } from '@/components/feed/useReactionPayment'
 import { useCanHover } from '@/lib/useCanHover'
 import { REACTIONS } from '@/lib/reactions'
@@ -335,7 +336,7 @@ export default function EngagementBar({
             aria-label={reposted ? 'Undo repost' : 'Repost'}
             title={reposted ? 'You reposted this · tap to undo' : 'Repost · 100 XEC to the author'}
           >
-            🔁 {reposts > 0 ? reposts : ''}
+            <LineIcon name="repost" /> {reposts > 0 ? reposts : ''}
           </button>
         ) : null}
 

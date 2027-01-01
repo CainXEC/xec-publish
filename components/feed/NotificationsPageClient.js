@@ -1,5 +1,6 @@
 'use client'
 
+import LineIcon from '@/components/LineIcon'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import {
@@ -308,7 +309,7 @@ export default function NotificationsPageClient({ initialItems, initialCursor, a
             const rowCls = `notifpage-row${g.read ? '' : ' unread'}${convo ? ' convo' : ''}`
             const content = (
               <>
-                <span className="notifpage-glyph" aria-hidden>{notifGlyph(g.type)}</span>
+                <span className="notifpage-glyph" aria-hidden>{g.type === 'unlock' ? <LineIcon name="unlock" /> : notifGlyph(g.type)}</span>
                 <div className="notifpage-main">
                   <div className="notifpage-top">
                     <span className="notifpage-actors">
@@ -332,7 +333,7 @@ export default function NotificationsPageClient({ initialItems, initialCursor, a
               return (
                 <li key={g.id}>
                   <div className={rowCls}>
-                    <span className="notifpage-glyph" aria-hidden>{notifGlyph(g.type)}</span>
+                    <span className="notifpage-glyph" aria-hidden>{g.type === 'unlock' ? <LineIcon name="unlock" /> : notifGlyph(g.type)}</span>
                     <div className="notifpage-main">
                     <div className="notifpage-top">
                       <span className="notifpage-actors">

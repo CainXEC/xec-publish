@@ -1,4 +1,4 @@
-import ViewsIcon from '@/components/ViewsIcon'
+import LineIcon from '@/components/LineIcon'
 
 const fmt = (n) =>
   new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(n)
@@ -18,7 +18,7 @@ export default function ViewCount({ count: n = null, className = 'viewcount', wo
   }
   return (
     <span className={className} title={label}>
-      <ViewsIcon /> <span aria-label={label}>{fmt(n)}</span>
+      <LineIcon name="views" /> <span aria-label={label}>{fmt(n)}</span>
     </span>
   )
 }

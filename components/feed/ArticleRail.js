@@ -27,11 +27,12 @@ import { useArticleRail } from '@/components/feed/useArticleRail'
 import { DESKTOP_MIN } from '@/lib/liveRail'
 import { useLiveRailOpen } from '@/lib/useLiveRailOpen'
 import { articlePreview } from '@/lib/articlePreview'
+import { formatReadingTimeLabel } from '@/lib/getReadingTime'
 import { articleRouteFor } from '@/lib/searchResults'
 import { getAllArticleIntents, ARTICLE_INTENTS_EVENT } from '@/lib/translateStore'
 import CopyLinkButton from '@/components/feed/CopyLinkButton'
 import { FRONT_PAGE_PATH } from '@/lib/frontPageLink'
-import ViewsIcon from '@/components/ViewsIcon'
+import LineIcon from '@/components/LineIcon'
 import { prefetchReader } from '@/lib/readerPrefetch'
 
 // Warm the reading pane's payload on hover/press so a click opens it instantly
@@ -125,11 +126,19 @@ function Byline({ story, unlocksWhen, className = '' }) {
   return (
     <span className={`np-by ${className}`}>
       <span className="np-by-name">{story.author}</span>
-      <Stat icon="🔓" n={story.count} noun="unlock" when={unlocksWhen} />
-      <Stat icon="💬" n={story.comments} noun="comment" />
-      {story.views != null ? <Stat icon={<ViewsIcon />} n={story.views} noun="view" /> : null}
+      <Stat icon={<LineIcon name="unlock" />} n={story.count} noun="unlock" when={unlocksWhen} />
+      <Stat icon={<LineIcon name="comment" />} n={story.comments} noun="comment" />
+      {story.views != null ? <Stat icon={<LineIcon name="views" />} n={story.views} noun="view" /> : null}
     </span>
   )
+}
+
+// Stands in for the opening lines of a story that has none to show, so its box
+// isn't blank: how long it is and what it costs.
+function storyFacts(story) {
+  const facts = [formatReadingTimeLabel(story.readMinutes)]
+  if (story.priceXec > 0) facts.push(`${Number(story.priceXec).toLocaleString()} XEC${story.locked ? ' to unlock' : ''}`)
+  return facts.filter(Boolean).join(' · ')
 }
 
 // The #1 story as a hero: rank · big serif headline, then the byline below the
@@ -153,7 +162,7 @@ function Lead({ story, rank, now, onOpen, unlocksWhen }) {
         </span>
         <Byline story={story} unlocksWhen={unlocksWhen} className="np-lead-by" />
       </Link>
-      {preview ? (
+      {preview || storyFacts(story) ? (
         <Link
           className="np-lead-teaser-link"
           href={href}
@@ -161,7 +170,7 @@ function Lead({ story, rank, now, onOpen, unlocksWhen }) {
           {...(open ? warm(story.slug) : {})}
           data-no-navprogress={open ? '' : undefined}
         >
-          <p className="np-lead-teaser">{preview}</p>
+          <p className={`np-lead-teaser${preview ? '' : ' np-facts'}`}>{preview ?? storyFacts(story)}</p>
         </Link>
       ) : null}
     </div>
@@ -189,7 +198,7 @@ function StoryRow({ story, rank, now, onOpen, unlocksWhen }) {
       <span className="np-rank-body">
         <span className="np-serif np-rank-h">{story.title}</span>
         <Byline story={story} unlocksWhen={unlocksWhen} />
-        {preview ? <span className="np-rank-teaser">{preview}</span> : null}
+        <span className={`np-rank-teaser${preview ? '' : ' np-facts'}`}>{preview ?? storyFacts(story)}</span>
       </span>
     </Link>
   )

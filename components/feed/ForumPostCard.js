@@ -1,5 +1,6 @@
 'use client'
 
+import LineIcon from '@/components/LineIcon'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import FeedBody from '@/components/feed/FeedBody'
@@ -140,7 +141,7 @@ export default function ForumPostCard({ post }) {
 
       <div className="forumcard-foot">
         <span className="forumcard-comments">
-          💬 {replyCount} comment{replyCount === 1 ? '' : 's'}
+          <LineIcon name="comment" /> {replyCount} comment{replyCount === 1 ? '' : 's'}
         </span>
         {reactionPills.length > 0 ? (
           <span className="forumcard-reactions">

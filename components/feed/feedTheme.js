@@ -31,7 +31,7 @@ const PAPER_ONE_EDGE = `
 const PAPER_PREVIEWS = `
   .pow-feed .npaper:not(.npaper-top) .np-rank-teaser{display:-webkit-box;-webkit-line-clamp:3;
     -webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;
-    margin-top:6px;font-size:12.5px;line-height:1.6;color:var(--dim);}
+    margin-top:6px;}
   .pow-feed .np-rank:hover .np-rank-teaser{color:var(--text);}
   ${PAPER_ONE_EDGE}
 `
@@ -40,7 +40,7 @@ export const FEED_CSS = `
 @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&display=swap');
 
 .pow-feed{
-  --bg:#070b0a; --panel:#0d1513; --panel2:#0a110f; --line:#173a33; --text:#d6fff0;
+  --bg:#070b0a; --panel:#0d1513; --panel2:#0a110f; --line:#173a33; --text:#d6fff0; --soft:#93b5aa;
   --dim:#5f8a7e; --neon:#00ff9c; --cyan:#3df0ff; --no:#ff5c6c;
   width:100vw; margin-left:calc(50% - 50vw); min-height:100vh; box-sizing:border-box;
   background-color:var(--bg);
@@ -754,6 +754,7 @@ html:not(.dark) .pow-feed .poll-res.mine .poll-res-fill{background:rgba(18,112,6
 .pow-feed .replybtn{background:none;border:none;color:var(--dim);font:inherit;font-size:13px;cursor:pointer;padding:2px 0;
   transition:color .15s;}
 .pow-feed .replybtn:hover{color:var(--cyan);}
+.pow-feed .actions .lineicon{width:16px;height:16px;}
 .pow-feed .viewcount{color:var(--dim);font-size:13px;white-space:nowrap;}
 .pow-feed .delbtn{background:none;border:none;color:var(--dim);font:inherit;font-size:13px;cursor:pointer;padding:2px 0;
   transition:color .15s;}
@@ -797,7 +798,7 @@ html:not(.dark) .pow-feed .poll-res.mine .poll-res-fill{background:rgba(18,112,6
 .pow-feed .likebtn.on{color:var(--no);text-shadow:0 0 10px rgba(255,92,108,.5);}
 .pow-feed .repostbtn:hover,.pow-feed .quotebtn:hover{color:var(--neon);}
 /* The ❝ quotation ornament sits on the cap-height line, riding high next to the
-   vertically-centred emoji glyphs (💬 ♡ 🔁). Bump the size and nudge it down so
+   vertically-centred icons (reply, ♡, repost). Bump the size and nudge it down so
    it optically lines up with the other action icons. */
 /* line-height:0 keeps the oversized ❝ from expanding the button's line box — so
    the quote COUNT sits at the same baseline as the reply/reaction numbers instead
@@ -805,7 +806,7 @@ html:not(.dark) .pow-feed .poll-res.mine .poll-res-fill{background:rgba(18,112,6
    is optically centred by the translate. */
 .pow-feed .qico{display:inline-block;font-size:23px;line-height:0;transform:translateY(9px);}
 /* The like heart (♡/♥) and quote ❝ are thin text glyphs — render them larger so
-   they carry the same visual weight as the emoji action icons (💬 reply, 🔁 repost). */
+   they carry the same visual weight as the outline icons beside them (LineIcon). */
 .pow-feed .likeico{display:inline-block;font-size:18px;line-height:1;transform:translateY(2px);}
 .pow-feed .repostbtn.on{color:var(--neon);text-shadow:0 0 10px rgba(0,255,156,.5);}
 .pow-feed .likebtn:disabled,.pow-feed .repostbtn:disabled{cursor:default;opacity:.7;}
@@ -1465,7 +1466,7 @@ html:not(.dark) .pow-feed .forumsort-create:hover{box-shadow:0 0 0 1px var(--neo
      paper-shadow 0 1px 2px rgba(26,28,23,.05)
    ======================================================================== */
 html:not(.dark) .pow-feed{
-  --bg:#f6f4ed; --panel:#fdfcf8; --panel2:#f1eee4; --line:#e3dfd2; --text:#1a1c17;
+  --bg:#f6f4ed; --panel:#fdfcf8; --panel2:#f1eee4; --line:#e3dfd2; --text:#1a1c17; --soft:#4a4d42;
   --dim:#5e6155; --neon:#12703c; --cyan:#0e6b74; --no:#a3312f; --live:#00c853;
   --paper-shadow:0 1px 2px rgba(26,28,23,.05);
   --accent-hover:#0d5a2f; --accent-tint:#e7f0e7;
@@ -1588,6 +1589,19 @@ html:not(.dark) .pow-feed .topbar{background:rgba(246,244,237,.85);}
 .pow-feed .npaper{border:1px solid var(--line);border-radius:14px;background:var(--panel2);
   padding:16px 16px 12px;margin-top:17px;}
 .pow-feed .np-serif{font-family:Georgia,'Iowan Old Style','Times New Roman',serif;}
+/* Article titles and previews anywhere else are the writer's words too. */
+.pow-feed .artcard:not(.forumembed) .artcard-title,.pow-feed .artcard:not(.forumembed) .artcard-teaser,
+.pow-feed .artrow-title,.pow-feed .artrow-teaser,.pow-feed .dashpost-title{
+  font-family:Georgia,'Iowan Old Style','Times New Roman',serif;}
+.pow-feed .artcard:not(.forumembed) .artcard-title{font-size:18px;font-weight:400;line-height:1.3;}
+.pow-feed .artcard:not(.forumembed) .artcard-teaser{font-size:14.5px;}
+.pow-feed .artrow-title{font-size:19px;font-weight:400;line-height:1.3;}
+.pow-feed .artrow-teaser{font-size:15px;}
+.pow-feed .dashpost-title{font-size:17px;font-weight:400;line-height:1.3;}
+.pow-feed .np-lead-teaser,.pow-feed .np-rank-teaser,.pow-feed .np-teaser{
+  font-family:Georgia,'Iowan Old Style','Times New Roman',serif;font-size:14px;line-height:1.55;color:var(--soft);}
+/* No opening lines to show: the story's length and price instead (storyFacts). */
+.pow-feed .npaper .np-facts.np-facts{font-family:inherit;font-size:11.5px;color:var(--dim);}
 .pow-feed .np-mast{border-bottom:1px solid var(--line);
   padding:0 0 7px;text-align:center;font-size:12px;letter-spacing:.24em;text-transform:uppercase;
   color:var(--neon);text-shadow:0 0 10px rgba(0,255,156,.3);}
@@ -1653,7 +1667,7 @@ html:not(.dark) .pow-feed .topbar{background:rgba(246,244,237,.85);}
 .pow-feed .np-lead-by{margin:4px 0 0 25px;}
 .pow-feed .np-lead-hl:hover .np-lead-h{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px;}
 .pow-feed .np-lead-teaser-link{display:block;margin-top:9px;}
-.pow-feed .np-lead-teaser{font-size:12.5px;line-height:1.6;color:var(--dim);margin:0;
+.pow-feed .np-lead-teaser{margin:0;
   display:-webkit-box;-webkit-line-clamp:7;-webkit-box-orient:vertical;overflow:hidden;}
 .pow-feed .np-lead-teaser-link:hover .np-lead-teaser{color:var(--text);}
 .pow-feed .np-lead.now .np-lead-h{color:var(--neon);}
@@ -1717,7 +1731,7 @@ html:not(.dark) .pow-feed .topbar{background:rgba(246,244,237,.85);}
 }
 /* Entry (Latest) headline link wraps a block; teaser + button row when expanded. */
 .pow-feed .np-hl{display:block;text-decoration:none;}
-.pow-feed .np-teaser{font-size:12.5px;line-height:1.6;color:var(--dim);margin:8px 0 0;}
+.pow-feed .np-teaser{margin:8px 0 0;}
 .pow-feed .np-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;}
 /* first section header leads the widget — trim its top padding. */
 .pow-feed .np-sec.np-first{padding-top:4px;}
@@ -1792,7 +1806,8 @@ html:not(.dark) .pow-feed .topbar{background:rgba(246,244,237,.85);}
   .pow-feed.paper-wide .np-lead-h,.pow-feed.paper-wide .np-rank-h{font-size:19px;line-height:1.3;}
   .pow-feed.paper-wide .np-by{font-size:11.5px;margin-top:4px;}
   .pow-feed.paper-wide .npaper:not(.npaper-top) .np-rank-teaser,.pow-feed.paper-wide .feed-paper .np-lead-teaser{
-    -webkit-line-clamp:7;font-size:13px;line-height:1.65;margin-top:8px;}
+    -webkit-line-clamp:7;font-size:15px;line-height:1.55;margin-top:8px;}
+  .pow-feed.paper-wide .npaper:not(.npaper-top) .np-facts.np-facts{font-size:12px;}
   .pow-feed.paper-wide .np-lead-by{margin-top:6px;}
   .pow-feed.paper-wide .np-lead-teaser-link{margin-top:10px;}
   .pow-feed.paper-wide .feed-paper .np-lead-teaser{margin-top:0;}
@@ -1874,7 +1889,7 @@ html:not(.dark) .pow-feed .topbar{background:rgba(246,244,237,.85);}
 .pow-feed .hr-open.copied{color:var(--neon);border-bottom-color:transparent;}
 .pow-feed .hr-state{color:var(--dim);font-size:13px;margin:48px 0;text-align:center;}
 .pow-feed .readerhost.pow-article{width:auto;margin:0;min-height:0;background:none;padding:0;}
-.pow-feed .hr-title{font-size:30px;line-height:1.22;color:var(--text);margin:4px 0 10px;font-weight:700;}
+.pow-feed .hr-title{font-size:36px;line-height:1.18;color:var(--text);margin:4px 0 12px;font-weight:400;text-wrap:balance;}
 .pow-feed .hr-meta{font-size:11.5px;color:var(--dim);margin:0 0 24px;}
 .pow-feed .hr-author{font-weight:700;color:var(--hc);}
 .pow-feed a.hr-author:hover{text-decoration:underline;text-underline-offset:2px;}

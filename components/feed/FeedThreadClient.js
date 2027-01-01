@@ -20,6 +20,7 @@ import FeedBody from '@/components/feed/FeedBody'
 import MintCard from '@/components/feed/MintCard'
 import PollCard from '@/components/feed/PollCard'
 import TranslateButton from '@/components/TranslateButton'
+import LineIcon from '@/components/LineIcon'
 import ViewCount from '@/components/ViewCount'
 import { usePostView } from '@/lib/viewTracker'
 import OnboardingStrip from '@/components/onboarding/OnboardingStrip'
@@ -617,7 +618,7 @@ export default function FeedThreadClient({
                   aria-label="Reply"
                   title="Reply"
                 >
-                  💬 {replies.length > 0 ? replies.length : ''}
+                  <LineIcon name="comment" /> {replies.length > 0 ? replies.length : ''}
                 </button>
                 {!rootDeleted ? (
                   <EngagementBar

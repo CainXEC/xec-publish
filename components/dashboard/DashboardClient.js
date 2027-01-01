@@ -7,7 +7,7 @@ import { FEED_CSS } from '@/components/feed/feedTheme'
 import FeedTopbar from '@/components/feed/FeedTopbar'
 import FeedPost from '@/components/feed/FeedPost'
 import UnlockIcon from '@/components/UnlockIcon'
-import ViewsIcon from '@/components/ViewsIcon'
+import LineIcon from '@/components/LineIcon'
 import PowRewardsCard from '@/components/dashboard/PowRewardsCard'
 import { formatReadingTimeLabel } from '@/lib/getReadingTime'
 import { supabase } from '@/lib/supabase-browser'
@@ -180,7 +180,7 @@ function DashboardPostCard({
   onDelete,
 }) {
   const n = unlockCountFromPost(post)
-  const unlockStat = n === 1 ? '🔓 1 unlock' : `🔓 ${n} unlocks`
+  const unlockStat = n === 1 ? '1 unlock' : `${n} unlocks`
   const readTime = formatReadingTimeLabel(post.reading_time_minutes)
   const priceLabel = formatXec(post.price_xec)
   // Published pieces show when they went live (paid-flow posts keep that in
@@ -217,9 +217,9 @@ function DashboardPostCard({
           </div>
           <p className="dashpost-meta">
             <span className="dashpost-price">{priceLabel} XEC</span>
-            <span>{unlockStat}</span>
+            <span><LineIcon name="unlock" /> {unlockStat}</span>
             {post.published && post.viewCount != null ? (
-              <span><ViewsIcon /> {post.viewCount.toLocaleString('en-US')} {post.viewCount === 1 ? 'view' : 'views'}</span>
+              <span><LineIcon name="views" /> {post.viewCount.toLocaleString('en-US')} {post.viewCount === 1 ? 'view' : 'views'}</span>
             ) : null}
             {readTime ? <span>{readTime}</span> : null}
             {dateLabel ? (

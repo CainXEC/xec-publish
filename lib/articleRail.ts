@@ -58,6 +58,8 @@ export type RailStory = {
   teaser: string | null;
   priceXec: number | null;
   readMinutes: number | null;
+  // True when there are no free opening lines because the paywall comes first.
+  locked: boolean;
   at: string;
   author: string;
   // The author's ACCOUNT id (accounts.id), resolved from posts.author_id via the
@@ -145,6 +147,14 @@ async function loadStories(entries: RailEntry[], range: RailRange): Promise<Rail
   if (postRes.error) throw new Error(`articles page: ${postRes.error.message}`);
   const posts = (postRes.data ?? []) as PostRow[];
 
+  // Only asked for stories with nothing to preview: the front page says "100 XEC to
+  // unlock" there, which must not be said of a free article that is all pictures.
+  const blank = posts.filter((p) => !p.teaser?.trim()).map((p) => p.id);
+  const lockedRes = blank.length
+    ? await supabase.from("posts").select("id").in("id", blank).ilike("body", "%data-paywall-break%")
+    : null;
+  const locked = new Set(((lockedRes?.data ?? []) as Array<{ id: string }>).map((r) => r.id));
+
   const count = new Map(entries.map((e) => [e.id, e.count]));
   for (const r of unlockRes?.rows ?? []) count.set(r.post_id, Number(r.count) || 0);
   const comments = new Map<string, number>();
@@ -184,6 +194,7 @@ async function loadStories(entries: RailEntry[], range: RailRange): Promise<Rail
       teaser: p.teaser,
       priceXec: p.price_xec,
       readMinutes: p.reading_time_minutes,
+      locked: locked.has(p.id),
       at: publishedAt(p),
       author: (p.author_id ? byline.get(p.author_id) : null) ?? "an author",
       authorAccountId: (p.author_id ? accountByAuthor.get(p.author_id) : null) ?? null,

@@ -1,5 +1,6 @@
 'use client'
 
+import LineIcon from '@/components/LineIcon'
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import FeedBody from '@/components/feed/FeedBody'
@@ -137,7 +138,7 @@ function CommentNode({ comment, childrenByParent, viewerAccountId, onReplyAdded,
               aria-label="Reply"
               title="Reply"
             >
-              💬 Reply
+              <LineIcon name="comment" /> Reply
             </button>
             <EngagementBar
               targetTxid={comment.txid}
