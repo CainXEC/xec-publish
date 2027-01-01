@@ -9,15 +9,17 @@
 //  The list is the same element in both shapes, so this also keeps its place:
 //  full page → side column lands on the same story, and back again lands exactly
 //  where the reader left off.
+//
+//  It has its own address, FRONT_PAGE_PATH, so it can be shared, refreshed and
+//  come back to. The side column is a desktop thing, so a small screen that opens
+//  that address gets the Paper tab, the same list made for phones.
 // =============================================================================
 
-import { useCallback, useLayoutEffect, useRef, useState } from 'react'
-import { isBackNavigation } from '@/components/ScrollToTopOnRouteChange'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { DESKTOP_MIN } from '@/lib/liveRail'
+import { FRONT_PAGE_VIEW } from '@/lib/frontPageLink'
 
-// Survives a visit to another page in this tab, for the browser's Back button. A
-// full page load starts on the feed. Only written in the browser, so the first
-// client render always matches the server's.
-let keptWide = false
 // How far down the full page was when an article was opened from it. Null otherwise.
 let fullTop = null
 
@@ -27,15 +29,34 @@ const headHeight = (column) => column.querySelector('.np-head')?.offsetHeight ??
 const topOf = (column, expanded) => column.getBoundingClientRect().top + (expanded ? headHeight(column) : 0)
 
 export function useWideFrontPage({ paneOpen, openSlug }) {
-  const [wide, setWideState] = useState(() => keptWide && isBackNavigation())
+  // The address decides, but it updates a beat late, so a click sets `wide` itself
+  // and the address follows.
+  const inAddress = useSearchParams().get('view') === FRONT_PAGE_VIEW
+  const [wide, setWideState] = useState(inAddress)
+  const [lastInAddress, setLastInAddress] = useState(inAddress)
+  if (inAddress !== lastInAddress) {
+    setLastInAddress(inAddress)
+    setWideState(inAddress)
+  }
   const expanded = wide && !paneOpen
   const paperRef = useRef(null)
   const place = useRef(null) // the story at the top of the list
 
   const setWide = useCallback((next) => {
-    keptWide = next
     setWideState(next)
+    const url = new URL(window.location.href)
+    if (next) url.searchParams.set('view', FRONT_PAGE_VIEW)
+    else url.searchParams.delete('view')
+    window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`)
   }, [])
+
+  const router = useRouter()
+  const openedHere = useRef(inAddress)
+  useEffect(() => {
+    if (openedHere.current && !window.matchMedia(`(min-width: ${DESKTOP_MIN}px)`).matches) {
+      router.replace('/paper')
+    }
+  }, [router])
 
   /** Call just BEFORE anything that changes the front page's shape. */
   const notePlace = useCallback(() => {

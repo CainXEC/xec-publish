@@ -29,6 +29,8 @@ import { useLiveRailOpen } from '@/lib/useLiveRailOpen'
 import { articlePreview } from '@/lib/articlePreview'
 import { articleRouteFor } from '@/lib/searchResults'
 import { getAllArticleIntents, ARTICLE_INTENTS_EVENT } from '@/lib/translateStore'
+import CopyLinkButton from '@/components/feed/CopyLinkButton'
+import { FRONT_PAGE_PATH } from '@/lib/frontPageLink'
 import { prefetchReader } from '@/lib/readerPrefetch'
 
 // Warm the reading pane's payload on hover/press so a click opens it instantly
@@ -392,6 +394,7 @@ export default function ArticleRail({
       <div className="np-head">
         <div className="np-mast">The front page</div>
         {expandButton}
+        {expanded ? <CopyLinkButton path={FRONT_PAGE_PATH} /> : null}
         <FrontPageClock />
         <div className="np-filterbar">{Filter}</div>
       </div>

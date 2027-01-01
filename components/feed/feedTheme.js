@@ -1761,6 +1761,7 @@ html:not(.dark) .pow-feed .topbar{background:rgba(246,244,237,.85);}
   .pow-feed.paper-wide .np-mast{padding:0;border:0;font-size:15px;white-space:nowrap;}
   .pow-feed.paper-wide .np-date{margin:0;padding:0;border:0;flex:1;text-align:left;}
   .pow-feed.paper-wide .np-filterbar{padding:0;border:0;width:300px;order:1;}
+  .pow-feed.paper-wide .np-head .hr-open{order:1;background:none;font:inherit;font-size:12px;cursor:pointer;min-width:72px;}
   .pow-feed.paper-wide .np-expand{position:static;order:2;font-size:12px;color:var(--cyan);border:1px solid var(--line);
     border-radius:9px;padding:7px 12px;}
   .pow-feed.paper-wide .np-expand:hover{border-color:var(--cyan);color:var(--cyan);}

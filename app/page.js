@@ -3,8 +3,25 @@ import { getCachedForYouPage, FORYOU_PAGE_SIZE } from '@/lib/getFeed'
 import { getAuthedAccount } from '@/lib/authHelpers'
 import { isBrandNewUnfunded } from '@/lib/onboarding'
 import { faucetOffer } from '@/lib/faucetConfig'
+import { headers } from 'next/headers'
+import { redirect } from 'next/navigation'
+import { FRONT_PAGE_PATH, FRONT_PAGE_VIEW } from '@/lib/frontPageLink'
 
 export const dynamic = 'force-dynamic'
+
+// A shared front page link introduces itself as the front page, not the feed.
+export async function generateMetadata({ searchParams }) {
+  if ((await searchParams)?.view !== FRONT_PAGE_VIEW) return {}
+  const title = 'The Front Page — proofofwriting'
+  const description = 'Stories and essays by independent writers on proofofwriting. Readers pay the writer directly.'
+  const images = ['/og-site.png']
+  return {
+    title,
+    description,
+    openGraph: { title, description, url: FRONT_PAGE_PATH, siteName: 'Proof Of Writing', type: 'website', images },
+    twitter: { card: 'summary_large_image', title, description, images },
+  }
+}
 
 export default async function HomePage({ searchParams }) {
   let posts = []
@@ -12,6 +29,11 @@ export default async function HomePage({ searchParams }) {
   let loadError = null
 
   const params = await searchParams
+  // The full-screen front page is for desktops. Phones have the Paper tab; a small
+  // desktop window is sent there too, by useWideFrontPage.
+  if (params?.view === FRONT_PAGE_VIEW && /iPhone|iPod|Android.*Mobile/i.test((await headers()).get('user-agent') ?? '')) {
+    redirect('/paper')
+  }
   const initialCompose =
     typeof params?.share === 'string' ? params.share.slice(0, 280) : ''
   // `?compose=1` (from the dashboard "Write New Post" button) opens the feed with
