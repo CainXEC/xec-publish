@@ -772,6 +772,9 @@ html:not(.dark) .pow-feed .poll-res.mine .poll-res-fill{background:rgba(18,112,6
   transition:color .15s;}
 .pow-feed .replybtn:hover{color:var(--cyan);}
 .pow-feed .actions .lineicon{width:16px;height:16px;}
+/* Icon and number centered on each other, so every item in the row shares one line. */
+.pow-feed .actions .replybtn,.pow-feed .actions .repostbtn,.pow-feed .actions .viewcount{
+  display:inline-flex;align-items:center;gap:7px;}
 /* Views are information, not a button, so they sit apart at the end of the row. */
 .pow-feed .viewcount{order:11;margin-left:auto;color:var(--dim);font-size:13px;white-space:nowrap;}
 .pow-feed .delbtn{background:none;border:none;color:var(--dim);font:inherit;font-size:13px;cursor:pointer;padding:2px 0;
