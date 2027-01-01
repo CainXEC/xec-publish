@@ -6,7 +6,7 @@ import { clearTopStory, setTopStory } from '@/app/admin/top-story/actions'
 import { articleRouteFor } from '@/lib/searchResults'
 
 /** The current pick, a box for any article's link, and the newest articles. */
-export default function TopStoryPicker({ current, recent, initialArticle }) {
+export default function TopStoryPicker({ current, recent }) {
   // One action for every button, so the message is always about the last thing done.
   const [result, act, busy] = useActionState(
     (prev, form) => (form.get('clear') ? clearTopStory() : setTopStory(prev, form)),
@@ -34,7 +34,6 @@ export default function TopStoryPicker({ current, recent, initialArticle }) {
           name="article"
           aria-label="Article link"
           placeholder="Paste an article’s link"
-          defaultValue={initialArticle}
           autoCapitalize="none"
           spellCheck={false}
           required
@@ -63,8 +62,7 @@ export default function TopStoryPicker({ current, recent, initialArticle }) {
 }
 
 const CSS = `
-.pow-feed .ts-page{padding-top:28px;}
-.pow-feed .ts-page h1{margin:0 0 8px;font-size:22px;font-weight:700;}
+.pow-feed .ts-page h1{margin:20px 0 8px;font-size:22px;font-weight:700;}
 .pow-feed .ts-page h1+p{margin:0;font-size:13.5px;line-height:1.6;color:var(--dim);}
 .pow-feed .ts-now{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:18px 0 0;padding:16px;
   border:1px solid var(--line);border-radius:12px;background:var(--panel);}

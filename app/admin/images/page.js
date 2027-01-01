@@ -5,6 +5,7 @@ import { formatIdentity } from '@/lib/formatIdentity'
 import { feedImageUrl } from '@/lib/feedImages'
 import { FEED_CSS } from '@/components/feed/feedTheme'
 import FeedTopbar from '@/components/feed/FeedTopbar'
+import AdminBack from '@/components/admin/AdminBack'
 import RemoveFeedImage from '@/components/admin/RemoveFeedImage'
 
 export const dynamic = 'force-dynamic'
@@ -91,6 +92,7 @@ export default async function FeedImagesAdminPage() {
       <style>{IMG_CSS}</style>
       <FeedTopbar signedIn isAuthor={Boolean(acct.authorId)} />
       <main className="wrap">
+        <AdminBack />
         <h1 className="aq-head">Pictures</h1>
         <p className="aq-sub">
           Every picture uploaded for posts, articles, comments and profiles, newest first (last {LIMIT}). Each one passed the

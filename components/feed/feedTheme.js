@@ -1069,6 +1069,7 @@ html:not(.dark) .pow-feed .poll-res.mine .poll-res-fill{background:rgba(18,112,6
    handle wraps instead of squeezing the button. Selector carries .dashbtn so it
    beats the base .dashbtn sizing that appears later in this sheet. */
 .pow-feed .dashbtn.dash-logout-top{flex-shrink:0;padding:6px 12px;font-size:12px;}
+.pow-feed .dash-admin{margin-left:auto;}
 .pow-feed .dashwelcome a{color:var(--hc,var(--cyan));}
 .pow-feed .dashwelcome a:hover{text-shadow:0 0 10px rgba(61,240,255,.5);}
 .pow-feed .dashbell{position:relative;display:inline-flex;align-items:center;justify-content:center;

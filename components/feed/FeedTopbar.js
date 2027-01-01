@@ -37,8 +37,9 @@ export default function FeedTopbar({
   const [open, setOpen] = useState(false)
   // null = not an admin session; a number = the AI_SATOSHI review-queue count,
   // reported up by the bell's poll (one fetch serves both surfaces). Drives
-  // the admin-only "agent" item in the hamburger — desktop-only for free,
-  // since the hamburger doesn't render below 1100px (the bottom bar takes over).
+  // the admin-only "admin" item in the hamburger — desktop-only for free,
+  // since the hamburger doesn't render below 1100px (the bottom bar takes over;
+  // on a phone the dashboard links to /admin instead).
   const [agentPending, setAgentPending] = useState(null)
   const rootRef = useRef(null)
   const logoRef = useRef(null)
@@ -135,8 +136,8 @@ export default function FeedTopbar({
           the links everyone actually came for. Renders only when the pending
           count resolves, which is admin sessions only. */}
       {agentPending != null ? (
-        <Link href="/admin/agent" className={cls} onClick={() => setOpen(false)}>
-          agent{agentPending > 0 ? ` · ${agentPending}` : ''}
+        <Link href="/admin" className={cls} onClick={() => setOpen(false)}>
+          admin{agentPending > 0 ? ` · ${agentPending}` : ''}
         </Link>
       ) : null}
     </>

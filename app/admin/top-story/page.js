@@ -3,6 +3,7 @@ import { getAuthedAccount } from '@/lib/authHelpers'
 import { adminDb } from '@/lib/db'
 import { FEED_CSS } from '@/components/feed/feedTheme'
 import FeedTopbar from '@/components/feed/FeedTopbar'
+import AdminBack from '@/components/admin/AdminBack'
 import TopStoryPicker from '@/components/admin/TopStoryPicker'
 
 export const dynamic = 'force-dynamic'
@@ -16,11 +17,10 @@ const RECENT = 30
 
 // /admin/top-story — pick the article in the front page's big spot. Gated by
 // getAuthedAccount().isAdmin, 404 for everyone else.
-export default async function TopStoryPage({ searchParams }) {
+export default async function TopStoryPage() {
   const acct = await getAuthedAccount()
   if (!acct?.isAdmin) notFound()
 
-  const { article } = await searchParams
   const db = adminDb()
   const [picked, recent] = await Promise.all([
     db.from('top_story').select('posts(title, slug, legacy, published)').maybeSingle(),
@@ -35,6 +35,7 @@ export default async function TopStoryPage({ searchParams }) {
       <style>{FEED_CSS}</style>
       <FeedTopbar signedIn isAuthor={Boolean(acct.authorId)} />
       <main className="wrap ts-page">
+        <AdminBack />
         <h1>Top story</h1>
         <p>
           The article in the big spot on the front page. It stays there until you pick another or remove it.
@@ -45,7 +46,6 @@ export default async function TopStoryPage({ searchParams }) {
           <TopStoryPicker
             current={picked.data?.posts ?? null}
             recent={recent.data ?? []}
-            initialArticle={typeof article === 'string' ? article : ''}
           />
         )}
       </main>

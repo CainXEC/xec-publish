@@ -31,6 +31,7 @@ import { actorLabel, timeAgo } from '@/lib/notifFormat'
 import { profileHrefForIdentity } from '@/lib/contentLinks'
 import ArticleProse from '@/components/ArticleProse'
 import ArticleAudioPlayer from '@/components/ArticleAudioPlayer'
+import TopStoryButton from '@/components/admin/TopStoryButton'
 import Avatar from '@/components/Avatar'
 import MoreStories from '@/components/MoreStories'
 import RoughUsd from '@/components/RoughUsd'
@@ -1032,11 +1033,7 @@ export default function PostPageClient({
               ) : null}
             </div>
             <div className="artbar-group">
-              {me?.isAdmin ? (
-                <Link href={`/admin/top-story?article=${encodeURIComponent(slug)}`} className="metaitem">
-                  Make top story
-                </Link>
-              ) : null}
+              {me?.isAdmin ? <TopStoryButton slug={slug} className="metaitem" /> : null}
               <button type="button" onClick={handleSharePow} className="metaitem">
                 Share to feed
               </button>

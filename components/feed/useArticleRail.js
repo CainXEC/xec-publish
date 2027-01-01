@@ -10,7 +10,7 @@
 // =============================================================================
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { recallRail, rememberRail, rememberRailScroll } from '@/lib/articleRailMemory'
+import { recallRail, rememberRail, rememberRailScroll, TOP_STORY_CHANGED } from '@/lib/articleRailMemory'
 
 const REFRESH_MS = 5 * 60_000 // publishes are rare; the ticker announces them live
 
@@ -76,10 +76,12 @@ export function useArticleRail({ active, compact, defaultRange }) {
     // where the reader was before asking whether they're at the top.
     const first = setTimeout(load, pagedOnRef.current ? 1500 : 0)
     const id = setInterval(load, REFRESH_MS)
+    window.addEventListener(TOP_STORY_CHANGED, load)
     return () => {
       alive = false
       clearTimeout(first)
       clearInterval(id)
+      window.removeEventListener(TOP_STORY_CHANGED, load)
     }
   }, [active, range])
 

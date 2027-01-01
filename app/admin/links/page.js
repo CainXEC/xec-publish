@@ -4,6 +4,7 @@ import { EXTERNAL_LINK_DOMAINS } from '@/lib/contentLinks'
 import { adminDb } from '@/lib/db'
 import { FEED_CSS } from '@/components/feed/feedTheme'
 import FeedTopbar from '@/components/feed/FeedTopbar'
+import AdminBack from '@/components/admin/AdminBack'
 import BlockedSites from '@/components/admin/BlockedSites'
 
 export const dynamic = 'force-dynamic'
@@ -30,6 +31,7 @@ export default async function BlockedSitesPage({ searchParams }) {
       <style>{FEED_CSS}</style>
       <FeedTopbar signedIn isAuthor={Boolean(acct.authorId)} />
       <main className="wrap">
+        <AdminBack />
         <h1 className="aq-head">Blocked sites</h1>
         <p className="aq-sub">
           Links to a blocked site stop opening right away, in every article. Blocking example.com also

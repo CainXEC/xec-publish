@@ -32,6 +32,7 @@ import { fetchTranslation } from '@/lib/translateClient'
 import { ARTICLE_CSS } from '@/app/posts/[slug]/articleTheme'
 import ArticleProse from '@/components/ArticleProse'
 import ArticleAudioPlayer from '@/components/ArticleAudioPlayer'
+import TopStoryButton from '@/components/admin/TopStoryButton'
 import Avatar from '@/components/Avatar'
 import ViewCount from '@/components/ViewCount'
 import { useArticleView } from '@/lib/viewTracker'
@@ -199,6 +200,7 @@ export default function HomeReader({ slug, onClose, onOpenStory = null, backLabe
                   Translating<span className="tb-dots" aria-hidden="true" />
                 </span>
               ) : null}
+              {me?.isAdmin ? <TopStoryButton slug={slug} className="hr-open" /> : null}
               <button type="button" className="hr-open" onClick={shareToFeed}>
                 Share to feed
               </button>

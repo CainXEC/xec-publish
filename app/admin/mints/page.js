@@ -4,6 +4,7 @@ import { adminDb } from '@/lib/db'
 import { ordersNeedingAttention, CLAIM_GRACE_SEC } from '@/lib/mintPaymentAlerts'
 import { FEED_CSS } from '@/components/feed/feedTheme'
 import FeedTopbar from '@/components/feed/FeedTopbar'
+import AdminBack from '@/components/admin/AdminBack'
 import DismissMintAlert from '@/components/admin/DismissMintAlert'
 
 export const dynamic = 'force-dynamic'
@@ -82,6 +83,7 @@ export default async function MintMoneyPage() {
       <style>{MM_CSS}</style>
       <FeedTopbar signedIn isAuthor={Boolean(acct.authorId)} />
       <main className="wrap">
+        <AdminBack />
         <h1 className="aq-head">Mint money</h1>
         <p className="aq-sub">
           Buyers’ money the handle-mint pipeline hasn’t finished with. Nothing on this page moves

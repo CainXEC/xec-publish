@@ -28,6 +28,14 @@ function refresh() {
   revalidatePath('/admin/top-story')
 }
 
+/** Whether this article is the current pick (false for everyone but admins). */
+export async function isTopStory(slug) {
+  const acct = await getAuthedAccount()
+  if (!acct?.isAdmin) return false
+  const { data } = await adminDb().from('top_story').select('posts(slug)').maybeSingle()
+  return Boolean(data?.posts) && data.posts.slug === slug
+}
+
 export async function setTopStory(_prev, formData) {
   const acct = await getAuthedAccount()
   if (!acct?.isAdmin) return { error: 'Not authorized.' }

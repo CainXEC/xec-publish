@@ -252,6 +252,7 @@ export default async function DashboardPage() {
 
   return (
     <DashboardClient
+      isAdmin={acct.isAdmin}
       identity={identity}
       handleColor={acct.handle ? acct.handleColor : null}
       avatar={acct.handle ? avatarRef({ avatar_hash: acct.avatar, avatar_shape: acct.avatarShape }) : null}

@@ -3,6 +3,7 @@ import { getAuthedAccount } from '@/lib/authHelpers'
 import { adminDb } from '@/lib/db'
 import { FEED_CSS } from '@/components/feed/feedTheme'
 import FeedTopbar from '@/components/feed/FeedTopbar'
+import AdminBack from '@/components/admin/AdminBack'
 import QueueItemActions from '@/components/admin/QueueItemActions'
 import CommissionForm, { DismissAssignmentButton } from '@/components/admin/CommissionForm'
 
@@ -71,6 +72,7 @@ export default async function AgentQueuePage() {
       <style>{AQ_CSS}</style>
       <FeedTopbar signedIn isAuthor={Boolean(acct.authorId)} />
       <main className="wrap">
+        <AdminBack />
         <h1 className="aq-head">Agent queue</h1>
         <p className="aq-sub">
           You direct AI_SATOSHI: commission a subject below and the agent drafts it on

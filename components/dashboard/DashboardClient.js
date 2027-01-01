@@ -257,6 +257,7 @@ function DashboardPostCard({
 }
 
 export default function DashboardClient({
+  isAdmin = false,
   identity,
   handleColor = null,
   avatar = null,
@@ -682,6 +683,11 @@ export default function DashboardClient({
                 card — at every width. Mobile never had a topbar hamburger; the
                 dashboard's desktop hamburger no longer carries logout either, so
                 the two now match. */}
+            {isAdmin ? (
+              <Link href="/admin" className="dashbtn sec dash-logout-top dash-admin">
+                Admin
+              </Link>
+            ) : null}
             <button
               type="button"
               className="dashbtn sec dash-logout-top"

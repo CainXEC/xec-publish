@@ -20,12 +20,13 @@ vi.mock('@/lib/db', () => ({
       table === 'posts'
         ? query
         : {
+            select: () => ({ maybeSingle: async () => ({ data: state.pick ? { posts: { slug: state.pick } } : null }) }),
             upsert: async (row) => ((state.saved = row), { error: null }),
             delete: () => ({ eq: async () => ((state.cleared = true), { error: null }) }),
           },
   }),
 }))
-const { clearTopStory, setTopStory } = await import('@/app/admin/top-story/actions')
+const { clearTopStory, isTopStory, setTopStory } = await import('@/app/admin/top-story/actions')
 const form = (article) => {
   const f = new FormData()
   f.set('article', article)
@@ -33,7 +34,7 @@ const form = (article) => {
 }
 
 beforeEach(() => {
-  Object.assign(state, { acct: { isAdmin: true, accountId: 'me' }, post: { id: 'p1', title: 'A Walk' }, looked: null, saved: null, cleared: false })
+  Object.assign(state, { acct: { isAdmin: true, accountId: 'me' }, post: { id: 'p1', title: 'A Walk' }, looked: null, saved: null, cleared: false, pick: null })
   revalidateTag.mockClear()
 })
 
@@ -46,6 +47,15 @@ describe('top story actions', () => {
     }
     expect(state.saved).toBeNull()
     expect(state.cleared).toBe(false)
+  })
+
+  it('tells an admin, and only an admin, whether an article is the pick', async () => {
+    expect(await isTopStory('a-walk')).toBe(false)
+    state.pick = 'a-walk'
+    expect(await isTopStory('a-walk')).toBe(true)
+    expect(await isTopStory('other')).toBe(false)
+    state.acct = null
+    expect(await isTopStory('a-walk')).toBe(false)
   })
 
   it('takes a slug or any form of the article’s link', async () => {
