@@ -72,6 +72,30 @@ describe('sanitizePostBodyHtml', () => {
       expect(out).toContain('>tx<')
     })
 
+    it('sends a link to any other site through /out, with the real site beside it', () => {
+      const out = sanitizePostBodyHtml('<a data-pow-out href="https://www.nytimes.com/a?b=1">cashtab.com</a>')
+      expect(out).toContain('href="/out?u=https%3A%2F%2Fwww.nytimes.com%2Fa%3Fb%3D1"')
+      expect(out).toContain('data-site="nytimes.com"')
+      expect(out).toContain('target="_blank"')
+      expect(sanitizePostBodyHtml(out)).toBe(out) // stable when re-cleaned (translation)
+    })
+
+    it('writes the site name itself, and only when the words do not show it', () => {
+      const site = (html) => /data-site="([^"]*)"/.exec(sanitizePostBodyHtml(html))?.[1] ?? null
+      expect(site('<a data-pow-out data-site="cashtab.com" href="https://evil.com/x">hi</a>')).toBe('evil.com')
+      expect(site('<p data-site="cashtab.com">hi</p>')).toBeNull()
+      expect(site('<a data-pow data-pow-out href="/@alice">@alice</a>')).toBeNull()
+      expect(site('<a data-pow-out href="https://nytimes.com/a">https://nytimes.com/a</a>')).toBeNull()
+      expect(site('<a data-pow-out href="https://nytimes.com.evil.io/a">nytimes.com</a>')).toBe('nytimes.com.evil.io')
+      expect(site('<a data-pow-ext href="https://x.com/jack">hi</a>')).toBe('x.com')
+    })
+
+    it('drops a refused address, including one wrapped in /out', () => {
+      for (const href of ['https://cashtab-wallet.com', '/out?u=javascript%3Aalert(1)', '/out?u=https%3A%2F%2Fcashtab.com.evil.com']) {
+        expect(sanitizePostBodyHtml(`<a data-pow-out href="${href}">x</a>`)).toBe('<a>x</a>')
+      }
+    })
+
     it('neutralizes a javascript: href even when mis-marked as external', () => {
       const out = sanitizePostBodyHtml('<a data-pow-ext href="javascript:alert(1)">x</a>')
       expect(out.toLowerCase()).not.toContain('javascript:')

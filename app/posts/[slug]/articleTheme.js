@@ -150,6 +150,9 @@ export const ARTICLE_CSS = `
    inherits body text so it reads as plain text. */
 .pow-article .prose a[href]{color:var(--cyan);text-decoration:underline;text-underline-offset:2px;
   text-decoration-color:rgba(61,240,255,.5);transition:text-shadow .15s;}
+/* Where an off-site link really goes (lib/sanitizePostBodyHtml). */
+.pow-article .prose a[data-site]::after{content:' (' attr(data-site) ')';display:inline-block;white-space:pre-wrap;
+  max-width:100%;font-size:.82em;color:var(--dim);overflow-wrap:anywhere;}
 .pow-article .prose a[href]:hover{text-shadow:0 0 10px rgba(61,240,255,.45);}
 .pow-article .prose strong{color:var(--text);}
 .pow-article .prose blockquote{margin:1.2em 0;padding:.2em 0 .2em 1.1em;border-left:3px solid var(--neon);

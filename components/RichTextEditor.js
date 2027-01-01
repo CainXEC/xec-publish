@@ -12,6 +12,7 @@ import { PaywallBreak } from '@/lib/tiptap/PaywallBreak'
 import { ArticleTableExtensions } from '@/lib/tiptap/ArticleTable'
 import { ArticleImage } from '@/lib/tiptap/ArticleImage'
 import { powInternalHref } from '@/lib/contentLinks'
+import { checkOutboundUrl, OUTBOUND_REFUSED } from '@/lib/outboundLinks'
 import { ARTICLE_IMAGE_MAX, ARTICLE_IMAGE_FEE_XEC } from '@/lib/articleImages'
 import { uploadPicture, imageFilesFrom } from '@/components/feed/useComposerImages'
 import EmojiPicker from '@/components/EmojiPicker'
@@ -82,6 +83,10 @@ function pastedPictureFiles(clipboardData) {
   return imageFilesFrom(clipboardData)
 }
 
+// What may be a link in an article: a page here, or a web address that
+// lib/outboundLinks accepts. The same rules run again on publish and on display.
+const canLink = (url) => powInternalHref(url) != null || checkOutboundUrl(url).ok
+
 function docHasPaywallBreak(node) {
   if (!node || typeof node !== 'object') return false
   if (node.type === 'paywallBreak') return true
@@ -116,6 +121,9 @@ export default function RichTextEditor({
   // Pictures being uploaded + safety-checked right now, and the last problem.
   const [picBusy, setPicBusy] = useState(0)
   const [picNotice, setPicNotice] = useState('')
+  // The Link button's row: the address being typed, or null when closed.
+  const [linkDraft, setLinkDraft] = useState(null)
+  const [linkError, setLinkError] = useState('')
   const picBusyRef = useRef(0)
   const fileInputRef = useRef(null)
   const editorRef = useRef(null)
@@ -127,17 +135,16 @@ export default function RichTextEditor({
     () => [
       StarterKit.configure({
         heading: false,
-        // Links obey the same on-site-only policy the save/render layers enforce
-        // (lib/contentLinks.js): only a PoW article/post/profile/@handle URL may
-        // become a link. External URLs stay plain text in the editor instead of
-        // autolinking here and then silently vanishing on publish. openOnClick is
-        // off so clicking a link places the cursor rather than navigating away.
+        // Links obey the same policy the save/render layers enforce (canLink), so
+        // one that would vanish on publish never appears here. Off-site addresses
+        // autolink only when written in full (https://…). openOnClick is off so
+        // clicking a link places the cursor rather than navigating away.
         link: {
           openOnClick: false,
           autolink: true,
           linkOnPaste: true,
-          shouldAutoLink: (url) => powInternalHref(url) != null,
-          isAllowedUri: (url) => powInternalHref(url) != null,
+          shouldAutoLink: canLink,
+          isAllowedUri: canLink,
         },
       }),
       Heading.configure({ levels: [1, 2, 3] }),
@@ -248,6 +255,32 @@ export default function RichTextEditor({
     addPicturesRef.current = addPictures
   }, [addPictures])
 
+  function openLink() {
+    setLinkError('')
+    setLinkDraft((cur) => (cur == null ? (editor.getAttributes('link').href ?? '') : null))
+  }
+
+  function applyLink() {
+    const typed = linkDraft.trim()
+    const url = /^(?:https?:\/\/|\/)/i.test(typed) ? typed : `https://${typed}`
+    if (powInternalHref(url) == null) {
+      const res = checkOutboundUrl(url)
+      if (!res.ok) {
+        setLinkError(OUTBOUND_REFUSED[res.reason])
+        return
+      }
+    }
+    const chain = editor.chain().focus()
+    if (editor.state.selection.empty && !editor.isActive('link')) {
+      // Nothing selected: the address itself becomes the linked words.
+      const mark = { type: 'link', attrs: { href: url } }
+      chain.insertContent([{ type: 'text', text: url, marks: [mark] }, { type: 'text', text: ' ' }]).run()
+    } else {
+      chain.extendMarkRange('link').setLink({ href: url }).run()
+    }
+    setLinkDraft(null)
+  }
+
   const maxLabel = maxPlainTextChars.toLocaleString('en-US')
   const countLabel = charCount.toLocaleString('en-US')
   const counterClass = charCounterClassName(charCount, maxPlainTextChars, BODY_WARN_WITHIN)
@@ -302,6 +335,13 @@ export default function RichTextEditor({
             onAction={() => editor.chain().focus().toggleUnderline().run()}
           >
             U
+          </ToolbarButton>
+          <ToolbarButton
+            title="Link: select some words, then add the address"
+            active={linkDraft != null || editor.isActive('link')}
+            onAction={openLink}
+          >
+            Link
           </ToolbarButton>
           <ToolbarSeparator />
           <ToolbarButton
@@ -431,6 +471,59 @@ export default function RichTextEditor({
             onPick={(emoji) => editor.chain().focus().insertContent(emoji).run()}
           />
         </div>
+        {linkDraft != null ? (
+          <div
+            className="z-10 flex flex-wrap items-center gap-1.5 border-b border-[#e3dfd2] bg-[#f6f4ec] px-2 py-1.5 dark:border-zinc-700 dark:bg-zinc-900/60"
+            role="group"
+            aria-label="Link"
+          >
+            <input
+              type="text"
+              inputMode="url"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              autoFocus
+              aria-label="Link address"
+              aria-invalid={linkError ? true : undefined}
+              placeholder="https://"
+              value={linkDraft}
+              onChange={(e) => {
+                setLinkDraft(e.target.value)
+                setLinkError('')
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault() // don't submit the article
+                  applyLink()
+                } else if (e.key === 'Escape') {
+                  setLinkDraft(null)
+                  editor.commands.focus()
+                }
+              }}
+              className="min-w-0 flex-1 rounded border border-[#e3dfd2] bg-[#fdfcf8] px-2 py-1 text-base text-[#1a1c17] md:text-sm dark:border-zinc-600 dark:bg-zinc-950 dark:text-zinc-50"
+            />
+            <ToolbarButton title="Add this link" onAction={applyLink}>
+              {editor.isActive('link') ? 'Save' : 'Add'}
+            </ToolbarButton>
+            {editor.isActive('link') ? (
+              <ToolbarButton
+                title="Remove the link, keep the words"
+                onAction={() => {
+                  editor.chain().focus().extendMarkRange('link').unsetLink().run()
+                  setLinkDraft(null)
+                }}
+              >
+                Remove
+              </ToolbarButton>
+            ) : null}
+            {linkError ? (
+              <p className="w-full text-xs text-red-700 dark:text-red-400" role="alert">
+                {linkError}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
         {inTable ? (
           <div
             className="z-10 flex flex-wrap items-center gap-1 border-b border-[#e3dfd2] bg-[#f6f4ec] px-2 py-1.5 dark:border-zinc-700 dark:bg-zinc-900/60"

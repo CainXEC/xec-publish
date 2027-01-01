@@ -108,10 +108,9 @@ describe('POST /api/agent/article (draft creation)', () => {
     expect(json.finalSlug.length).toBeGreaterThan(0)
     expect(typeof inserted.reading_time_minutes).toBe('number')
 
-    // The link policy ran at write time: the external anchor is unwrapped to
-    // inert text in what got stored.
-    expect(inserted.body).toContain('an external link')
-    expect(inserted.body).not.toContain('https://example.com')
+    // The link policy ran at write time: the external anchor is marked to go
+    // through the leaving page.
+    expect(inserted.body).toContain('<a href="https://example.com/x" data-pow-out="">an external link</a>')
 
     // Teaser comes only from above the paywall marker.
     expect(inserted.teaser).toContain('Intro paragraph')

@@ -25,10 +25,23 @@ describe('transformArticleBodyLinks — feed link parity in article bodies', () 
     expect(out).toContain('href="https://x.com/jack"')
   })
 
-  it('unwraps a disallowed external anchor to inert text', () => {
-    const out = transformArticleBodyLinks('<p><a href="https://evil.com/x">click</a></p>')
-    expect(out).not.toContain('href')
-    expect(out).toContain('click')
+  it('marks a link to any other site so it goes through the leaving page', () => {
+    const body = '<p><a href="https://nytimes.com/a?b=1&amp;c=2" target="_self" onclick="x()">my <b>research</b></a></p>'
+    const out = transformArticleBodyLinks(body)
+    expect(out).toBe('<p><a href="https://nytimes.com/a?b=1&amp;c=2" data-pow-out="">my <b>research</b></a></p>')
+    expect(transformArticleBodyLinks(out)).toBe(out)
+  })
+
+  it('links a full URL written as text, keeping punctuation outside', () => {
+    expect(transformArticleBodyLinks('<p>See https://nytimes.com/a. And example.com.</p>')).toBe(
+      '<p>See <a href="https://nytimes.com/a" data-pow-out="">https://nytimes.com/a</a>. And example.com.</p>',
+    )
+  })
+
+  it('unwraps a refused link to inert text', () => {
+    for (const href of ['javascript:alert(1)', 'mailto:a@b.co', 'https://cashtab.com@evil.com', 'https://cashtab-wallet.com', 'https://bit.ly/x']) {
+      expect(transformArticleBodyLinks(`<p><a href="${href}">click</a></p>`)).toBe('<p>click</p>')
+    }
   })
 
   it('linkifies a bare-text e.cash URL, on-site URL, and @mention', () => {
@@ -87,12 +100,12 @@ describe('transformArticleBodyLinks — feed link parity in article bodies', () 
     expect(out).not.toContain('<p>') // the paragraph was replaced by the embed
   })
 
-  it('leaves a YouTube URL inside a table cell as text (no player in a cell)', () => {
+  it('keeps a YouTube URL inside a table cell as a plain link (no player in a cell)', () => {
     const out = transformArticleBodyLinks(
       '<table><tbody><tr><td><p>https://youtu.be/dQw4w9WgXcQ</p></td></tr></tbody></table>',
     )
     expect(out).not.toContain('ytembed')
-    expect(out).toContain('<td><p>https://youtu.be/dQw4w9WgXcQ</p></td>')
+    expect(out).toContain('<td><p><a href="https://youtu.be/dQw4w9WgXcQ" data-pow-out="">')
   })
 
   it('embeds an inline YouTube URL, keeping the surrounding prose', () => {

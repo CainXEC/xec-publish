@@ -143,6 +143,11 @@ https://ecashskill.vercel.app/skills/SKILL.md
   app/api/posts/audio streams the sound through our server and checks the listener
   on every request: the full file for whoever UNLOCKED (or wrote) the article —
   even when its text is free — and a server-cut 30s sample for everyone else. Never send a storage link to a browser.
+- Links: the feed and comments link only to us and EXTERNAL_LINK_DOMAINS
+  (lib/contentLinks.js). ARTICLES may link anywhere else, but only through /out
+  (lib/outboundLinks.js), which shows the real address, waits for a tap, and
+  checks the admin block list (/admin/links, sql/blocked_link_sites.sql). Shorteners
+  and Cashtab/e.cash lookalikes are refused. Never auto-redirect from /out.
 - Paywall: locked content must NEVER reach the client
   (splitPostBodyAtPaywall / verifyPostReaderEntitlement on the server).
 - Search (sql/search.sql): posts.search_tsv is a GENERATED column that splits
