@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { extractArticleRef } from '@/lib/articleLinks'
+import { articlePreview } from '@/lib/articlePreview'
 import { formatReadingTimeLabel } from '@/lib/getReadingTime'
 
 // Longer teasers are clamped inside the card; the full article is one tap away.
@@ -47,13 +48,35 @@ export function useArticleCard(card = null, content = '') {
   return card ?? fetched
 }
 
+// The headline and opening lines set like the front page, with no box around them.
+// `sharedBy` is who posted it, so the writer is only named when it's someone else.
+function Story({ card, sharedBy }) {
+  const preview = articlePreview(card.teaser)
+  const facts = [
+    card.author && `@${card.author}`.toLowerCase() !== String(sharedBy ?? '').toLowerCase() ? `by @${card.author}` : null,
+    formatReadingTimeLabel(card.readingTimeMinutes),
+  ].filter(Boolean)
+  return (
+    <Link href={card.href ?? `/posts/${card.slug}`} className="storypost">
+      <span className="storypost-title">{card.title || 'Read the article'}</span>
+      {preview ? <span className="storypost-teaser">{preview}</span> : null}
+      <span className="storypost-meta">
+        <span className="storypost-go">{preview ? 'Keep reading' : 'Read the story'}</span>
+        {facts.map((f) => ` · ${f}`).join('')} · {priceLabel(card.priceXec)}
+      </span>
+    </Link>
+  )
+}
+
 /**
  * A compact preview card for an on-site article linked from a feed post. Pass the
  * resolved `card`, or the post's `content` to have it looked up (useArticleCard).
+ * `story` is for a post's own article: the story itself, not a card about it.
  */
-export default function ArticleCard({ card = null, content = '' }) {
+export default function ArticleCard({ card = null, content = '', story = false, sharedBy = '' }) {
   const resolved = useArticleCard(card, content)
   if (!resolved) return null
+  if (story) return <Story card={resolved} sharedBy={sharedBy} />
 
   const readingLabel = formatReadingTimeLabel(resolved.readingTimeMinutes)
   const infoParts = [

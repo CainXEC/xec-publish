@@ -643,14 +643,13 @@ html:not(.dark) .pow-feed .poll-res.mine .poll-res-fill{background:rgba(18,112,6
 /* Conversation teaser under a post in For You: one reply, one line of it. Sits
    between the body and the action row, quiet enough that it never competes with
    the post it belongs to. */
-.pow-feed .toprep{display:flex;align-items:baseline;gap:6px;margin:10px 0 0;padding-top:9px;
-  border-top:1px dashed var(--line);font-size:12.5px;color:var(--dim);}
-.pow-feed .toprep-arrow{flex:none;color:var(--line);}
-.pow-feed .toprep .byline{font-size:12.5px;flex:none;}
-.pow-feed .toprep .addr{font-size:12.5px;flex:none;}
-.pow-feed .toprep .aibadge{font-size:9.5px;}
-.pow-feed .toprep-body{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-  color:var(--dim);}
+.pow-feed .toprep{display:block;margin:13px 0 0;padding:2px 0 2px 12px;border-left:2px solid var(--line);
+  font-size:13.5px;line-height:1.55;color:var(--soft);}
+.pow-feed .toprep .byline,.pow-feed .toprep .addr{font-size:13px;}
+.pow-feed .toprep .aibadge{font-size:9.5px;margin-left:6px;}
+.pow-feed .toprep-body{display:block;margin-top:4px;overflow-wrap:anywhere;}
+.pow-feed .toprep-all{display:inline-block;margin-top:5px;font-size:12.5px;color:var(--cyan);}
+.pow-feed .toprep-all:hover{text-decoration:underline;text-underline-offset:3px;}
 /* "Reposted by @X" context line above a resurfaced repost (Following timeline) */
 .pow-feed .repostedby{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--dim);
   margin:0 0 6px;}
@@ -708,9 +707,27 @@ html:not(.dark) .pow-feed .poll-res.mine .poll-res-fill{background:rgba(18,112,6
 .pow-feed .menuitem{display:block;width:100%;text-align:right;background:none;border:none;font:inherit;font-size:13px;
   color:var(--text);padding:8px 10px;border-radius:7px;cursor:pointer;transition:background .12s,color .12s;}
 .pow-feed .menuitem:hover{background:rgba(255,92,108,.12);}
+.pow-feed .postmore .menupop{min-width:170px;}
+.pow-feed .postmore .menuitem,.pow-feed .sharepop .menuitem{text-align:left;padding:9px 12px;}
+.pow-feed .postmore .menuitem:not(.danger):hover,.pow-feed .sharepop .menuitem:hover{background:var(--accent-tint,rgba(0,255,156,.08));}
+/* Repost and quote, opened from the repost button (EngagementBar). */
+.pow-feed .sharewrap{position:relative;display:inline-flex;}
+.pow-feed .sharepop{left:0;right:auto;}
 .pow-feed .menuitem.danger{color:var(--no);}
 .pow-feed .menuitem:disabled{opacity:.6;cursor:default;}
 .pow-feed .body{margin:8px 0 0;white-space:pre-wrap;word-break:break-word;font-size:15px;line-height:1.6;color:var(--text);}
+.pow-feed .body.body-short{font-size:19px;line-height:1.45;}
+/* A post's article: the story itself, set like the front page (ArticleCard "story"). */
+.pow-feed .storypost{display:block;margin-top:10px;}
+.pow-feed .storypost-title,.pow-feed .storypost-teaser{font-family:Georgia,'Iowan Old Style','Times New Roman',serif;}
+.pow-feed .storypost-title{display:block;font-size:24px;line-height:1.22;color:var(--text);overflow-wrap:break-word;text-wrap:balance;}
+.pow-feed .storypost-teaser{display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;
+  margin-top:8px;font-size:16px;line-height:1.55;color:var(--soft);}
+.pow-feed .storypost-meta{display:block;margin-top:9px;font-size:12.5px;color:var(--dim);}
+.pow-feed .storypost-go{color:var(--cyan);}
+@media (hover:hover){.pow-feed .storypost:hover .storypost-title{color:var(--neon);}
+  .pow-feed .storypost:hover .storypost-go{text-decoration:underline;text-underline-offset:3px;}}
+@media (max-width:480px){.pow-feed .storypost-title{font-size:22px;}}
 /* Handle-mint card: native feed card for a freshly minted handle NFT. */
 .pow-feed .mintcard{margin:10px 0 2px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--panel2);}
 .pow-feed .mintcard-imglink{display:block;}
@@ -755,7 +772,8 @@ html:not(.dark) .pow-feed .poll-res.mine .poll-res-fill{background:rgba(18,112,6
   transition:color .15s;}
 .pow-feed .replybtn:hover{color:var(--cyan);}
 .pow-feed .actions .lineicon{width:16px;height:16px;}
-.pow-feed .viewcount{color:var(--dim);font-size:13px;white-space:nowrap;}
+/* Views are information, not a button, so they sit apart at the end of the row. */
+.pow-feed .viewcount{order:11;margin-left:auto;color:var(--dim);font-size:13px;white-space:nowrap;}
 .pow-feed .delbtn{background:none;border:none;color:var(--dim);font:inherit;font-size:13px;cursor:pointer;padding:2px 0;
   transition:color .15s;}
 .pow-feed .delbtn:hover{color:var(--no);}

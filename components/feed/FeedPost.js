@@ -12,8 +12,7 @@ import ForumCard from '@/components/feed/ForumCard'
 import MintCard from '@/components/feed/MintCard'
 import PollCard from '@/components/feed/PollCard'
 import FeedBody from '@/components/feed/FeedBody'
-import PostCopyLink from '@/components/feed/PostCopyLink'
-import PostManageIcons from '@/components/feed/PostManageIcons'
+import PostMore from '@/components/feed/PostMore'
 import TranslateButton from '@/components/TranslateButton'
 import LineIcon from '@/components/LineIcon'
 import ViewCount from '@/components/ViewCount'
@@ -27,6 +26,8 @@ import {
   hydratePinned,
 } from '@/lib/pinnedStore'
 import { articleTextWithoutLink } from '@/lib/articleLinks'
+import { withoutArticleTitle } from '@/lib/storyPost'
+import { isForeignTo } from '@/lib/guessLang'
 import { clampBody, extractFeedPostTxid, stripFeedPostLink } from '@/lib/contentLinks'
 import { extractForumSlug, stripForumLink } from '@/lib/forumLinks'
 import { youTubeIdForPost, stripYouTubeLink } from '@/lib/youtubeLinks'
@@ -77,7 +78,10 @@ const FEED_CLAMP_CHARS = 280
 // reader came for has to stay the loudest thing in the row. The parent of a
 // reply and the reply hanging under a post get a taste, not a copy.
 const PARENT_CLAMP_CHARS = 140
-const TOP_REPLY_CLAMP_CHARS = 120
+const TOP_REPLY_CLAMP_CHARS = 200
+
+// A line or two with nothing attached is set larger, so a good question stands out.
+const SHORT_POST_CHARS = 90
 
 /**
  * One feed post. The byline uses the poster's live identity (displayIdentity,
@@ -100,7 +104,7 @@ function Byline({ identity, color, avatar = null, avatarSize = 34, isAi = false 
     return (
       <>
         <Link href={`/@${handle}`} className="byline" style={color ? { '--hc': color } : undefined}>
-          <Avatar picture={avatar} handle={handle} size={avatarSize} />
+          <Avatar picture={avatar} handle={handle} size={avatarSize} tile />
           {handle}
         </Link>
         {aiBadge}
@@ -113,6 +117,7 @@ function Byline({ identity, color, avatar = null, avatarSize = 34, isAi = false 
   return (
     <>
       <Link href={`/@${id.replace(/^ecash:/i, '')}`} className="addr" title={id}>
+        <Avatar size={avatarSize} tile />
         {truncateAddress(id)}
       </Link>
       {aiBadge}
@@ -314,6 +319,8 @@ export default function FeedPost({ post, onReplied, onQuoted, viewerAccountId = 
   displayBody = xId ? stripXPostLink(displayBody) : displayBody
   displayBody = giftHref ? stripEgiftLink(displayBody) : displayBody
   displayBody = stripImageMarkers(displayBody)
+  // The story below carries the title, so the text keeps only what they added.
+  if (articleCard) displayBody = withoutArticleTitle(displayBody, articleCard.title)
   const clampedBody = clampBody(displayBody, FEED_CLAMP_CHARS)
   const isLong = clampedBody !== displayBody
   const shownBody = expanded ? displayBody : clampedBody
@@ -520,6 +527,20 @@ export default function FeedPost({ post, onReplied, onQuoted, viewerAccountId = 
     return t.length > TOP_REPLY_CLAMP_CHARS ? `${t.slice(0, TOP_REPLY_CLAMP_CHARS).trimEnd()}…` : t
   })()
 
+  const isShort =
+    !compactMint && !isPoll && !post.parent && !post.quoted_txid && !post.deleted && !articleCard && !post.forumCard &&
+    !post.linkedPost && !ytId && !xId && !giftHref && imageHashes.length === 0 &&
+    displayBody.length <= SHORT_POST_CHARS && displayBody.split('\n').length <= 2
+
+  // Translate sits in the ⋯ menu, and in the row too when the post is clearly in a
+  // language the reader's browser isn't set to. Worked out after mount: the server
+  // doesn't know the reader's languages.
+  const [foreign, setForeign] = useState(false)
+  const [translateSignal, setTranslateSignal] = useState(0)
+  useEffect(() => {
+    setForeign(isForeignTo(body, navigator.languages ?? [navigator.language]))
+  }, [body])
+
   return (
     <li ref={seenElRef} className={`post${compactMint ? ' mintline' : ''}`} onClick={openThread} style={{ cursor: 'pointer' }}>
       {showPinnedTag ? (
@@ -598,34 +619,13 @@ export default function FeedPost({ post, onReplied, onQuoted, viewerAccountId = 
         <Link href={`/feed/${post.txid}`} className="time" suppressHydrationWarning>
           {timeAgo(post.created_at)}
         </Link>
-        {/* The post's transaction on the eCash explorer — the same on-chain link
-            the thread page shows, now surfaced in the feed too. openThread skips
-            navigation for clicks on an <a>, so it opens the explorer, not the thread. */}
-        <span aria-hidden className="dot">
-          ·
-        </span>
-        <a
-          href={`https://explorer.e.cash/tx/${post.txid}`}
-          target="_blank"
-          rel="noreferrer"
-          className="onchain"
-        >
-          on-chain
-        </a>
         <span className="postactions">
-          {/* Own-post management (Pin/Delete) lives up here with the on-chain link
-              now, as icons sized to match the copy icon (shared with the thread
-              view via PostManageIcons). */}
-          {isOwn ? (
-            <PostManageIcons
-              pinned={pinned}
-              pinBusy={pinBusy}
-              onPin={handlePin}
-              deleting={deleting}
-              onDelete={handleDelete}
-            />
-          ) : null}
-          {!post.deleted ? <PostCopyLink txid={post.txid} /> : null}
+          <PostMore
+            txid={post.txid}
+            deleted={Boolean(post.deleted)}
+            onTranslate={!post.deleted && body ? () => setTranslateSignal((n) => n + 1) : null}
+            own={isOwn ? { pinned, pinBusy, onPin: handlePin, deleting, onDelete: handleDelete } : null}
+          />
         </span>
       </div>
 
@@ -633,8 +633,8 @@ export default function FeedPost({ post, onReplied, onQuoted, viewerAccountId = 
         <MintCard post={post} />
       ) : (
         <>
-          {shownBody ? (
-            <p className="body">
+          {shownBody || translated ? (
+            <p className={`body${isShort ? ' body-short' : ''}`}>
               <FeedBody text={translated ?? shownBody} />
               {isLong && !translated ? (
                 <button
@@ -668,7 +668,7 @@ export default function FeedPost({ post, onReplied, onQuoted, viewerAccountId = 
           ) : null}
 
           {!post.deleted ? (
-            <ArticleCard card={articleCard} />
+            <ArticleCard card={articleCard} story sharedBy={post.displayIdentity} />
           ) : null}
 
           {!post.deleted ? (
@@ -683,11 +683,9 @@ export default function FeedPost({ post, onReplied, onQuoted, viewerAccountId = 
 
       {/* Conversation teaser: For You carries no reply rows, so a replied-to post
           brings its best reply along (highest-paid, by someone other than the
-          author — see attachTopReply). No extra click target: the whole row
-          already opens this post's thread, which is exactly where the reply is. */}
+          author — see attachTopReply), and says how many more there are. */}
       {topReply && topReplyText ? (
         <div className="toprep">
-          <span aria-hidden className="toprep-arrow">↳</span>
           <Byline
             identity={topReply.displayIdentity ?? topReply.author_identity}
             color={topReply.displayColor}
@@ -696,6 +694,19 @@ export default function FeedPost({ post, onReplied, onQuoted, viewerAccountId = 
             isAi={Boolean(topReply.displayIsAi)}
           />
           <span className="toprep-body">{topReplyText}</span>
+          {replyCount > 1 ? (
+            <Link
+              href={`/feed/${post.txid}`}
+              className="toprep-all"
+              onClick={(e) => {
+                if (!onOpenThread || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+                e.preventDefault()
+                onOpenThread(post.txid)
+              }}
+            >
+              See all {replyCount} replies
+            </Link>
+          ) : null}
         </div>
       ) : null}
 
@@ -732,6 +743,8 @@ export default function FeedPost({ post, onReplied, onQuoted, viewerAccountId = 
           <TranslateButton
             kind="feed"
             id={post.txid}
+            quiet={!foreign}
+            openSignal={translateSignal}
             onTranslated={(d) => {
               setTranslated(d.translated)
               setTranslatedOptions(Array.isArray(d.options) ? d.options : null)

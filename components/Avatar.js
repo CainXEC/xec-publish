@@ -57,11 +57,45 @@ function useEnlarge(enabled) {
   }
 }
 
+/** Stands in for a missing picture: the first letter of the handle in its own color
+ *  (inherited from the byline), or a plain figure for an account with no handle. */
+function InitialTile({ handle, size, gap, style }) {
+  const initial = [...String(handle ?? '').replace(/^@/, '')][0]?.toUpperCase()
+  return (
+    <span
+      aria-hidden
+      className="pfp-tile"
+      style={{
+        display: 'inline-flex',
+        flex: 'none',
+        alignItems: 'center',
+        justifyContent: 'center',
+        width: size,
+        height: size,
+        marginRight: gap,
+        borderRadius: '24%',
+        verticalAlign: 'middle',
+        background: 'color-mix(in srgb, currentColor 15%, transparent)',
+        font: `400 ${Math.round(size * 0.54)}px/1 Georgia, 'Times New Roman', serif`,
+        textShadow: 'none',
+        ...style,
+      }}
+    >
+      {initial ?? (
+        <svg width={size * 0.55} height={size * 0.55} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+          <path d="M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM5 20a7 7 0 0 1 14 0" />
+        </svg>
+      )}
+    </span>
+  )
+}
+
 /**
  * A profile picture: a small circle or square (its owner's choice) set just before a
  * name, or a big one on the profile page. Renders NOTHING when there's no picture — or when its file is gone
  * (removed by an admin) — so a name without one looks exactly as it always has.
- * (`fallback` replaces that nothing, for the one spot that needs an icon.)
+ * (`fallback` replaces that nothing, for the one spot that needs an icon; `tile`
+ * replaces it with an initial, so everyone in the feed has a face.)
  *
  * Callers pass the picture that came with the live handle (displayAvatar, `avatar` in
  * the handle maps — see lib/avatarRef); an account with no live handle never has one.
@@ -78,6 +112,7 @@ export default function Avatar({
   gap = 9,
   style,
   fallback = null,
+  tile = false,
   enlarge = true,
 }) {
   const parsed = parseAvatarRef(picture)
@@ -98,7 +133,9 @@ export default function Avatar({
     [hash],
   )
 
-  if (!hash || brokenHash === hash) return fallback
+  if (!hash || brokenHash === hash) {
+    return tile ? <InitialTile handle={handle} size={size} gap={gap} style={style} /> : fallback
+  }
   const src = feedImageUrl(hash)
   const radius = AVATAR_RADIUS[parsed.shape]
   const name = String(handle ?? '').replace(/^@/, '')

@@ -30,6 +30,10 @@ export default function TranslateButton({
   onTranslated,
   onShowOriginal,
   className = '',
+  // Feed posts offer this from their ⋯ menu: each new `openSignal` opens the language
+  // list, and `quiet` hides the button itself until it's open, working or translated.
+  openSignal = 0,
+  quiet = false,
 }) {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -153,6 +157,12 @@ export default function TranslateButton({
     return () => document.removeEventListener('mousedown', onDoc)
   }, [open])
 
+  const [seenSignal, setSeenSignal] = useState(openSignal)
+  if (openSignal !== seenSignal) {
+    setSeenSignal(openSignal)
+    setOpen(true)
+  }
+
   const run = (lang) => {
     setOpen(false)
     void translateTo(lang)
@@ -188,6 +198,8 @@ export default function TranslateButton({
         ...TRANSLATE_LANGS.filter((l) => l.code !== preferred),
       ]
     : TRANSLATE_LANGS
+
+  if (quiet && !open && !active && !busy && !error) return null
 
   return (
     <span className={`tb ${className}`} ref={rootRef}>

@@ -15,7 +15,7 @@ import { DESKTOP_MIN } from '@/lib/liveRail'
 import EngagementBar from '@/components/feed/EngagementBar'
 import QuotedEmbed from '@/components/feed/QuotedEmbed'
 import LinkedPostEmbed from '@/components/feed/LinkedPostEmbed'
-import ArticleCard from '@/components/feed/ArticleCard'
+import ArticleCard, { useArticleCard } from '@/components/feed/ArticleCard'
 import FeedBody from '@/components/feed/FeedBody'
 import MintCard from '@/components/feed/MintCard'
 import PollCard from '@/components/feed/PollCard'
@@ -34,6 +34,7 @@ import {
   hydratePinned,
 } from '@/lib/pinnedStore'
 import { articleTextWithoutLink } from '@/lib/articleLinks'
+import { withoutArticleTitle } from '@/lib/storyPost'
 import { extractFeedPostTxid, stripFeedPostLink } from '@/lib/contentLinks'
 import { extractForumSlug, stripForumLink } from '@/lib/forumLinks'
 import { youTubeIdForPost, stripYouTubeLink } from '@/lib/youtubeLinks'
@@ -99,7 +100,7 @@ function ThreadByline({ identity, color = null, avatar = null }) {
         className="byline"
         style={color ? { '--hc': color } : undefined}
       >
-        <Avatar picture={avatar} handle={id} />
+        <Avatar picture={avatar} handle={id} tile />
         {id.slice(1)}
       </Link>
     )
@@ -107,6 +108,7 @@ function ThreadByline({ identity, color = null, avatar = null }) {
   // A handle-less author still has a profile at /@<address> — link it too.
   return (
     <Link href={`/@${id.replace(/^ecash:/i, '')}`} className="addr" title={id}>
+      <Avatar tile />
       {truncateAddress(id)}
     </Link>
   )
@@ -387,6 +389,8 @@ export default function FeedThreadClient({
     setQuotes((prev) => (prev ? prev.filter((q) => q.txid !== txid) : prev))
   }, [])
 
+  // Looked up here when the page didn't bring it, so the text can drop the title too.
+  const articleCard = useArticleCard(post?.articleCard ?? null, rootDeleted ? '' : (post?.content ?? ''))
   const ancestors = initialAncestors
   const hasAncestors = ancestors.length > 0
 
@@ -571,11 +575,12 @@ export default function FeedThreadClient({
                     // A YouTube link embeds a player on the focused post — a reply
                     // included — so strip its URL from the body when it does.
                     const ytId = youTubeIdForPost(post)
-                    let focusText = displayTextFor(post.content, post.articleCard)
+                    let focusText = displayTextFor(post.content, articleCard)
                     if (ytId) focusText = stripYouTubeLink(focusText)
                     if (xPostIdForPost(post)) focusText = stripXPostLink(focusText)
                     if (egiftHrefForPost(post)) focusText = stripEgiftLink(focusText)
-                    return focusText ? (
+                    if (articleCard) focusText = withoutArticleTitle(focusText, articleCard.title)
+                    return translated || focusText ? (
                       <p className="focusbody">
                         <FeedBody text={translated ?? focusText} />
                       </p>
@@ -595,7 +600,7 @@ export default function FeedThreadClient({
                       onOpenThread={onOpenThread}
                     />
                   ) : null}
-                  <ArticleCard card={post.articleCard ?? null} content={post.content} />
+                  <ArticleCard card={articleCard} story sharedBy={post.displayIdentity} />
                   <ForumCard card={post.forumCard ?? null} content={post.content} />
                   <YouTubeEmbed id={youTubeIdForPost(post)} />
                   <XEmbed id={xPostIdForPost(post)} />
@@ -636,7 +641,7 @@ export default function FeedThreadClient({
                 ) : null}
                 {!rootDeleted &&
                 post.card_kind !== 'handle_mint' &&
-                (post.title || displayTextFor(post.content, post.articleCard)) ? (
+                (post.title || displayTextFor(post.content, articleCard)) ? (
                   <TranslateButton
                     kind="feed"
                     id={post.txid}

@@ -21,7 +21,7 @@ function QuotedByline({ identity, color, avatar }) {
   if (id.startsWith('@')) {
     return (
       <Link href={`/@${id.slice(1)}`} className="qbyline" style={color ? { '--hc': color } : undefined}>
-        <Avatar picture={avatar} handle={id} size={26} gap={7} />
+        <Avatar picture={avatar} handle={id} tile size={26} gap={7} />
         {id.slice(1)}
       </Link>
     )
@@ -29,6 +29,7 @@ function QuotedByline({ identity, color, avatar }) {
   // A handle-less author still has a profile at /@<address> — link it too.
   return (
     <Link href={`/@${id.replace(/^ecash:/i, '')}`} className="qaddr" title={id}>
+      <Avatar tile size={26} gap={7} />
       {truncateAddress(id)}
     </Link>
   )

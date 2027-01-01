@@ -29,6 +29,8 @@ function profileHref(identity) {
   return id ? `/@${encodeURIComponent(id)}` : null
 }
 
+const countOf = (n, noun) => `${n} ${noun}${n === 1 ? '' : 's'}`
+
 /**
  * Reaction / Repost / Quote controls for a feed post. Reactions are on-chain paid
  * actions: tapping an emoji sends a flat 100 XEC (94/6 to the author, or 100% to
@@ -121,6 +123,25 @@ export default function EngagementBar({
 
   const [confirmDialog, confirmDialogNode] = useConfirmDialog()
 
+  // Repost and quote share one button: where you can quote, it opens a menu of both.
+  const [shareOpen, setShareOpen] = useState(false)
+  const shareRef = useRef(null)
+  useEffect(() => {
+    if (!shareOpen) return undefined
+    const onDown = (e) => {
+      if (!shareRef.current?.contains(e.target)) setShareOpen(false)
+    }
+    const onKey = (e) => {
+      if (e.key === 'Escape') setShareOpen(false)
+    }
+    document.addEventListener('pointerdown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [shareOpen])
+
   const {
     reposts,
     reposted,
@@ -160,6 +181,22 @@ export default function EngagementBar({
     // BALANCE_FLASH_HOLD_MS after the tap (the same linger as the desktop picker).
     scheduleClose()
   }
+
+  const toggleRepost = async () => {
+    if (!reposted) {
+      await startReaction('repost')
+      return
+    }
+    if (
+      await confirmDialog(
+        'Undo this repost? The 100 XEC payment you already made isn’t refunded — this only removes it from your reposts and this post’s count.',
+        { confirmLabel: 'Undo repost' },
+      )
+    ) {
+      await undoRepost()
+    }
+  }
+  const shares = reposts + (canQuote ? quoteCount : 0)
 
   // Pills: emojis with a count, most-used first.
   const pills = useMemo(
@@ -314,42 +351,47 @@ export default function EngagementBar({
         </span>
 
         {canRepost ? (
-          <button
-            type="button"
-            className={`repostbtn${reposted ? ' on' : ''}`}
-            onClick={async () => {
-              if (reposted) {
-                if (
-                  await confirmDialog(
-                    'Undo this repost? The 100 XEC payment you already made isn’t refunded — this only removes it from your reposts and this post’s count.',
-                    { confirmLabel: 'Undo repost' },
-                  )
-                ) {
-                  void undoRepost()
-                }
-                return
-              }
-              void startReaction('repost')
-            }}
-            disabled={Boolean(pending) || undoing}
-            aria-pressed={reposted}
-            aria-label={reposted ? 'Undo repost' : 'Repost'}
-            title={reposted ? 'You reposted this · tap to undo' : 'Repost · 100 XEC to the author'}
-          >
-            <LineIcon name="repost" /> {reposts > 0 ? reposts : ''}
-          </button>
-        ) : null}
-
-        {canQuote ? (
-          <button
-            type="button"
-            className="quotebtn"
-            onClick={() => onQuote?.()}
-            aria-label="Quote"
-            title="Quote this post"
-          >
-            <span aria-hidden className="qico">❝</span> {quoteCount > 0 ? quoteCount : ''}
-          </button>
+          <span className="sharewrap" ref={shareRef}>
+            <button
+              type="button"
+              className={`repostbtn${reposted ? ' on' : ''}`}
+              onClick={canQuote ? () => setShareOpen((v) => !v) : () => void toggleRepost()}
+              disabled={Boolean(pending) || undoing}
+              aria-haspopup={canQuote ? 'menu' : undefined}
+              aria-expanded={canQuote ? shareOpen : undefined}
+              aria-pressed={canQuote ? undefined : reposted}
+              aria-label={canQuote ? 'Repost or quote' : reposted ? 'Undo repost' : 'Repost'}
+              title={`${countOf(reposts, 'repost')}${canQuote ? `, ${countOf(quoteCount, 'quote')}` : ''}`}
+            >
+              <LineIcon name="repost" /> {shares > 0 ? shares : ''}
+            </button>
+            {shareOpen ? (
+              <span className="menupop sharepop" role="menu">
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="menuitem"
+                  onClick={() => {
+                    setShareOpen(false)
+                    void toggleRepost()
+                  }}
+                >
+                  {reposted ? 'Undo repost' : 'Repost · 100 XEC'}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="menuitem"
+                  onClick={() => {
+                    setShareOpen(false)
+                    onQuote?.()
+                  }}
+                >
+                  Quote
+                </button>
+              </span>
+            ) : null}
+          </span>
         ) : null}
       </div>
 
