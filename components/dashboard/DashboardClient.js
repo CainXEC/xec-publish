@@ -217,6 +217,9 @@ function DashboardPostCard({
           <p className="dashpost-meta">
             <span className="dashpost-price">{priceLabel} XEC</span>
             <span>{unlockStat}</span>
+            {post.published && post.viewCount != null ? (
+              <span>👁 {post.viewCount.toLocaleString('en-US')} {post.viewCount === 1 ? 'view' : 'views'}</span>
+            ) : null}
             {readTime ? <span>{readTime}</span> : null}
             {dateLabel ? (
               <span>{post.published ? dateLabel : `started ${dateLabel}`}</span>

@@ -1,10 +1,10 @@
 const fmt = (n) =>
   new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(n)
 
-/** "👁 1.2K", or nothing when there are no views yet. `words`
+/** "👁 1.2K", or nothing for null. `words`
  *  writes it out ("1.2K views") and puts `before` in front of it. */
 export default function ViewCount({ count: n = null, className = 'viewcount', words = false, before = null }) {
-  if (!n) return null
+  if (n == null) return null
   const label = `${n.toLocaleString('en-US')} ${n === 1 ? 'view' : 'views'}`
   if (words) {
     return (

@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation'
+import { articleViews, publicViewCounts } from '@/lib/viewCounts'
 import { adminDb } from '@/lib/db'
 import DashboardClient from '@/components/dashboard/DashboardClient'
 import { getAuthedAccount } from '@/lib/authHelpers'
@@ -133,7 +134,8 @@ export default async function DashboardPage() {
   const followingIds = (followingQ.data ?? []).map((r) => r.followee_account_id)
   const followAccountIds = [...new Set([...followerIds, ...followingIds])]
 
-  const [libraryQ, [{ data: followAccounts }, { data: followAddrs }]] = await Promise.all([
+  const [views, libraryQ, [{ data: followAccounts }, { data: followAddrs }]] = await Promise.all([
+    publicViewCounts(supabase, { articles: (posts ?? []).filter((p) => p.published).map((p) => p.id) }),
     addressForms.length > 0
       ? supabase
           .from('unlocks')
@@ -256,7 +258,7 @@ export default async function DashboardPage() {
       profileHref={profileHref}
       bio={author?.bio ?? ''}
       xecAddress={author?.xec_address ?? ''}
-      initialPosts={posts ?? []}
+      initialPosts={(posts ?? []).map((p) => ({ ...p, viewCount: articleViews(views, p.id) }))}
       loadError={postsError?.message ?? null}
       initialTotalUnlocks={unlockCount ?? 0}
       viewerAccountId={acct.accountId}

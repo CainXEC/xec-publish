@@ -16,6 +16,7 @@
 import { unstable_cache } from "next/cache";
 import { adminDb } from "@/lib/db";
 import { fetchAllUnlockCountRows } from "@/lib/supabaseUnlockCounts";
+import { articleViews, publicViewCounts } from "@/lib/viewCounts";
 import { getAuthedAccount } from "@/lib/authHelpers";
 import { blockedAccountIds } from "@/lib/feedBlocks";
 import { rankRail, type RailEntry, type RailRange } from "@/lib/articleRailPaging";
@@ -68,6 +69,8 @@ export type RailStory = {
   // ranking basis for the most-read ranges; shown beside the byline.
   count: number;
   comments: number;
+  // All-time views, null if they couldn't be read. Shown, never ranked by.
+  views: number | null;
 };
 
 const bare = (address: string) => address.replace(/^ecash:/, "").toLowerCase();
@@ -128,7 +131,7 @@ async function loadStories(entries: RailEntry[], range: RailRange): Promise<Rail
   const ids = entries.map((e) => e.id);
   if (ids.length === 0) return [];
 
-  const [postRes, unlockRes, commentRes] = await Promise.all([
+  const [postRes, unlockRes, commentRes, views] = await Promise.all([
     supabase
       .from("posts")
       .select("id, title, slug, teaser, price_xec, reading_time_minutes, published_at, created_at, author_id, legacy")
@@ -137,6 +140,7 @@ async function loadStories(entries: RailEntry[], range: RailRange): Promise<Rail
     // lenses already have the count they were ranked on.
     range === "latest" ? fetchAllUnlockCountRows(supabase, ids, null) : null,
     supabase.rpc("get_comment_counts", { post_ids: ids }),
+    publicViewCounts(supabase, { articles: ids }),
   ]);
   if (postRes.error) throw new Error(`articles page: ${postRes.error.message}`);
   const posts = (postRes.data ?? []) as PostRow[];
@@ -185,6 +189,7 @@ async function loadStories(entries: RailEntry[], range: RailRange): Promise<Rail
       authorAccountId: (p.author_id ? accountByAuthor.get(p.author_id) : null) ?? null,
       count: count.get(p.id) ?? 0,
       comments: comments.get(p.id) ?? 0,
+      views: articleViews(views, p.id),
     };
   });
 }

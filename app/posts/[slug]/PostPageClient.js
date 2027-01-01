@@ -91,7 +91,7 @@ export default function PostPageClient({
   initialAuthorAccountId = null,
   initialUnlockCount,
   initialCommentCount,
-  viewCount = null, // null = none yet
+  viewCount = null, // null = unknown
   slug = '',
 }) {
   const router = useRouter()

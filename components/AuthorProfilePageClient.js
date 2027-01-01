@@ -277,6 +277,12 @@ function ArticleRow({ post, onOpen }) {
         <span>{articlePriceLabel(post.price_xec)}</span>
         <span className="artrow-sep" aria-hidden>·</span>
         <span>🔓 {unlocks.toLocaleString()} {unlocks === 1 ? 'unlock' : 'unlocks'}</span>
+        {post.viewCount != null ? (
+          <>
+            <span className="artrow-sep" aria-hidden>·</span>
+            <span>👁 {post.viewCount.toLocaleString('en-US')} {post.viewCount === 1 ? 'view' : 'views'}</span>
+          </>
+        ) : null}
         {readTime ? (
           <>
             <span className="artrow-sep" aria-hidden>·</span>

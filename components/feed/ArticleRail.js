@@ -117,15 +117,16 @@ function Stat({ icon, n, noun, when = '' }) {
   )
 }
 
-// Under every headline, in every lens: who wrote it, then how many unlocks and
-// comments it has. Unlocks follow the lens (they're what it ranks by), so "Most
-// read · 7d" shows the last 7 days; comments are always the full total.
+// Under every headline, in every lens: who wrote it, then how many unlocks,
+// comments and views it has. Unlocks follow the lens (they're what it ranks by), so "Most
+// read · 7d" shows the last 7 days; comments and views are always the full total.
 function Byline({ story, unlocksWhen, className = '' }) {
   return (
     <span className={`np-by ${className}`}>
       <span className="np-by-name">{story.author}</span>
       <Stat icon="🔓" n={story.count} noun="unlock" when={unlocksWhen} />
       <Stat icon="💬" n={story.comments} noun="comment" />
+      {story.views != null ? <Stat icon="👁" n={story.views} noun="view" /> : null}
     </span>
   )
 }
