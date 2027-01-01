@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({ getSession: vi.fn(), rpc: vi.fn() }))
 vi.mock('@/lib/session', () => ({ getSession: mocks.getSession }))
 vi.mock('@/lib/db', () => ({ adminDb: () => ({ rpc: mocks.rpc }) }))
-const { GET, POST } = await import('@/app/api/views/route')
+const { POST } = await import('@/app/api/views/route')
 
 const TX = 'a'.repeat(64)
 const ART = '00000000-0000-4000-8000-00000000000a'
@@ -50,14 +50,5 @@ describe('/api/views', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     mocks.rpc.mockRejectedValue(new Error('down'))
     expect((await post({ posts: [TX] })).status).toBe(204)
-  })
-  it('gives own counts only to a signed-in account', async () => {
-    const get = () => GET(new Request(`http://x/api/views?posts=${TX}`)).then((r) => r.json())
-    expect(await get()).toEqual({ post: {}, article: {} })
-    expect(mocks.rpc).not.toHaveBeenCalled()
-    mocks.getSession.mockResolvedValue({ accountId: 'me' })
-    mocks.rpc.mockResolvedValue({ data: [{ kind: 'post', item_id: TX, views: 3 }], error: null })
-    expect(await get()).toEqual({ post: { [TX]: 3 }, article: {} })
-    expect(mocks.rpc).toHaveBeenCalledWith('get_own_view_counts', expect.objectContaining({ p_account: 'me' }))
   })
 })

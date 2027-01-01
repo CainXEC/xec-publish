@@ -4,8 +4,6 @@
 //  POST { posts: [txid], articles: [id] } — the browser reporting what its reader
 //       looked at (lib/viewTracker.js). Always 204: it's a beacon, nobody reads
 //       the answer.
-//  GET  ?posts=a,b&articles=c — an author's counts on their OWN work, including
-//       the ones too low to show anyone else.
 //
 //  No Redis here: one report per batch would eat the monthly request cap.
 //  Repeats are caught in the database instead (sql/view_counts.sql).
@@ -16,7 +14,7 @@ import { adminDb } from '@/lib/db'
 import { getClientIp } from '@/lib/rateLimit'
 import { getSession } from '@/lib/session'
 import { isBotAgent, readerCode } from '@/lib/viewReader'
-import { cleanArticleIds, cleanPostIds, ownViewCounts } from '@/lib/viewCounts'
+import { cleanArticleIds, cleanPostIds } from '@/lib/viewCounts'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -48,15 +46,4 @@ export async function POST(req) {
     console.error('[views] record:', e?.message)
   }
   return done()
-}
-
-export async function GET(req) {
-  const params = new URL(req.url).searchParams
-  const posts = cleanPostIds(params.get('posts')?.split(','))
-  const articles = cleanArticleIds(params.get('articles')?.split(','))
-  const session = posts.length || articles.length ? await getSession() : null
-  const counts = session
-    ? await ownViewCounts(adminDb(), session.accountId, { posts, articles })
-    : { post: {}, article: {} }
-  return NextResponse.json(counts, { headers: { 'Cache-Control': 'private, no-store' } })
 }

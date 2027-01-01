@@ -12,7 +12,7 @@
 -- Apply in the Supabase SQL editor. Safe to re-run, and safe to run before or
 -- after the code deploys. Service-role only: RLS on, NO policies (see CLAUDE.md).
 
--- When counting began. Re-running keeps the first date.
+-- When counting began, for the record. Re-running keeps the first date.
 CREATE TABLE IF NOT EXISTS public.view_counting (
   only_row    boolean PRIMARY KEY DEFAULT true CHECK (only_row),
   started_at  timestamptz NOT NULL DEFAULT now()
@@ -84,47 +84,27 @@ BEGIN
   );
 END $$;
 
--- What everyone may see: items published since counting began, from 10 views up.
--- Anything else is left out here, so the browser never receives a hidden count.
+-- Every count, for everyone. Nothing that was never viewed has a row, and deleted
+-- posts and unpublished articles are left out.
 CREATE OR REPLACE FUNCTION public.get_public_view_counts(p_posts text[], p_articles uuid[])
 RETURNS TABLE (kind text, item_id text, views bigint)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
   SELECT c.kind, c.item_id, c.views
   FROM view_counts c
   JOIN feed_posts f ON f.txid = c.item_id
-  CROSS JOIN view_counting s
-  WHERE c.kind = 'post' AND c.item_id = ANY (p_posts) AND c.views >= 10
-    AND f.deleted_at IS NULL AND f.created_at >= s.started_at
+  WHERE c.kind = 'post' AND c.item_id = ANY (p_posts) AND f.deleted_at IS NULL
   UNION ALL
   SELECT c.kind, c.item_id, c.views
   FROM view_counts c
   JOIN posts p ON p.id::text = c.item_id
-  CROSS JOIN view_counting s
-  WHERE c.kind = 'article' AND c.item_id = ANY (p_articles::text[]) AND c.views >= 10
-    AND p.id = ANY (p_articles)
-    AND p.published AND coalesce(p.published_at, p.created_at) >= s.started_at
+  WHERE c.kind = 'article' AND c.item_id = ANY (p_articles::text[])
+    AND p.id = ANY (p_articles) AND p.published
 $$;
 
--- What an author may see: every count on their own work.
-CREATE OR REPLACE FUNCTION public.get_own_view_counts(p_account uuid, p_posts text[], p_articles uuid[])
-RETURNS TABLE (kind text, item_id text, views bigint)
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
-  SELECT c.kind, c.item_id, c.views
-  FROM view_counts c
-  JOIN feed_posts f ON f.txid = c.item_id
-  WHERE c.kind = 'post' AND c.item_id = ANY (p_posts) AND f.author_account_id = p_account
-  UNION ALL
-  SELECT c.kind, c.item_id, c.views
-  FROM view_counts c
-  JOIN posts p ON p.id::text = c.item_id
-  JOIN accounts a ON a.author_id = p.author_id
-  WHERE c.kind = 'article' AND c.item_id = ANY (p_articles::text[])
-    AND p.id = ANY (p_articles) AND a.id = p_account
-$$;
+-- Authors used to have their own version, back when low counts were hidden.
+DROP FUNCTION IF EXISTS public.get_own_view_counts(uuid, text[], uuid[]);
 
 REVOKE ALL ON FUNCTION public.record_views(text, uuid, text[], uuid[]) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.get_public_view_counts(text[], uuid[]) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.get_own_view_counts(uuid, text[], uuid[]) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.record_views(text, uuid, text[], uuid[]) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_public_view_counts(text[], uuid[]) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_own_view_counts(uuid, text[], uuid[]) TO service_role;

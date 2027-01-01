@@ -294,7 +294,7 @@ export default function HomeReader({ slug, onClose, onOpenStory = null, backLabe
             ) : (
               countLabel(d.commentCount, 'comment')
             )}
-            <ViewCount kind="article" id={d.postId} count={d.viewCount} isOwn={isAuthorSession} words before=" · " />
+            <ViewCount count={d.viewCount} words before=" · " />
           </p>
 
           {/* Author-only reveal: who unlocked this article (same author-gated

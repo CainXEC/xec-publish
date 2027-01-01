@@ -91,7 +91,7 @@ export default function PostPageClient({
   initialAuthorAccountId = null,
   initialUnlockCount,
   initialCommentCount,
-  viewCount = null, // null = not shown to the public
+  viewCount = null, // null = none yet
   slug = '',
 }) {
   const router = useRouter()
@@ -1009,7 +1009,7 @@ export default function PostPageClient({
                 💬 <span>{commentCount ?? '–'}</span>
               </button>
 
-              <ViewCount kind="article" id={post?.id} count={viewCount} isOwn={isAuthorSession} className="metaitem" />
+              <ViewCount count={viewCount} className="metaitem" />
 
               <TranslateButton
                 kind="article"

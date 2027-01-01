@@ -742,7 +742,7 @@ export default function FeedPost({ post, onReplied, onQuoted, viewerAccountId = 
           />
         ) : null}
         {!post.deleted ? (
-          <ViewCount kind="post" id={post.txid} count={post.viewCount} isOwn={isOwn} />
+          <ViewCount count={post.viewCount} />
         ) : null}
       </div>
 

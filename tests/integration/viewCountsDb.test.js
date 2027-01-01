@@ -118,8 +118,6 @@ describe.skipIf(!enabled)('sql/view_counts.sql (hermetic scratch Postgres)', () 
   const count = (id) => Number(sql(`SELECT coalesce((SELECT views FROM public.view_counts WHERE item_id = '${id}'), 0)`))
   const pub = () =>
     rows(`SELECT item_id, views FROM public.get_public_view_counts(${arr([NEW, OLD, GONE])}, ${arr([ART, DRAFT])}::uuid[])`)
-  const own = (account) =>
-    rows(`SELECT item_id, views FROM public.get_own_view_counts('${account}', ${arr([NEW, OLD])}, ${arr([ART])}::uuid[])`)
 
   it('counts a reader once a day per item', () => {
     view('r1', { posts: [NEW], articles: [ART] })
@@ -142,17 +140,10 @@ describe.skipIf(!enabled)('sql/view_counts.sql (hermetic scratch Postgres)', () 
     expect(count(NEW)).toBe(before[0] + 1)
   })
 
-  it('shows everyone a count from 10 up, on new work only', () => {
-    sql(`INSERT INTO public.view_counts VALUES ('post', '${OLD}', 500)`)
-    sql(`UPDATE public.view_counts SET views = 9 WHERE item_id IN ('${NEW}', '${ART}')`)
-    expect(pub()).toEqual([])
-    sql(`UPDATE public.view_counts SET views = 10 WHERE item_id IN ('${NEW}', '${ART}')`)
-    expect(pub().map((r) => r.item_id).sort()).toEqual([ART, NEW].sort())
-  })
-
-  it('shows an author every count on their own work, and nobody else', () => {
-    expect(own(ME)).toHaveLength(3)
-    expect(own(READER)).toEqual([])
+  it('shows every count to everyone, however low or old the work', () => {
+    sql(`INSERT INTO public.view_counts VALUES ('post', '${OLD}', 1), ('post', '${GONE}', 5), ('article', '${DRAFT}', 5)`)
+    expect(pub().map((r) => r.item_id).sort()).toEqual([ART, NEW, OLD].sort())
+    expect(pub().find((r) => r.item_id === OLD).views).toBe(1)
   })
 
   it('deletes reader codes after two days', () => {

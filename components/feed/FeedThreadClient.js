@@ -671,7 +671,7 @@ export default function FeedThreadClient({
                   </button>
                 ) : null}
                 {!rootDeleted ? (
-                  <ViewCount kind="post" id={post.txid} count={post.viewCount} isOwn={isOwnRoot} />
+                  <ViewCount count={post.viewCount} />
                 ) : null}
               </div>
               {showReply ? (
