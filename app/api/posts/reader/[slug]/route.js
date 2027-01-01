@@ -72,6 +72,7 @@ export async function GET(_req, { params }) {
       // null = unknown (the lookup failed) — the pane shows "–", not 0.
       unlockCount: cached.unlockCount == null ? null : Number(cached.unlockCount) || 0,
       commentCount: cached.commentCount == null ? null : Number(cached.commentCount) || 0,
+      viewCount: cached.viewCount ?? null,
       author: {
         handle: author?.display_handle?.trim() || null,
         username: author?.username?.trim() || null,

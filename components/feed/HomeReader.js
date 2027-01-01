@@ -33,6 +33,8 @@ import { ARTICLE_CSS } from '@/app/posts/[slug]/articleTheme'
 import ArticleProse from '@/components/ArticleProse'
 import ArticleAudioPlayer from '@/components/ArticleAudioPlayer'
 import Avatar from '@/components/Avatar'
+import ViewCount from '@/components/ViewCount'
+import { useArticleView } from '@/lib/viewTracker'
 import { actorLabel, timeAgo } from '@/lib/notifFormat'
 import { profileHrefForIdentity } from '@/lib/contentLinks'
 
@@ -157,6 +159,7 @@ export default function HomeReader({ slug, onClose, onOpenStory = null, backLabe
 
   const d = state.data
   const isAuthorSession = Boolean(me?.authorId && d?.authorId && me.authorId === d.authorId)
+  useArticleView(d?.postId, !isAuthorSession)
 
   // The pane never touches the address bar, so — like CopyLinkButton — the share
   // targets are built from the slug, not window.location (which is the feed's URL
@@ -291,6 +294,7 @@ export default function HomeReader({ slug, onClose, onOpenStory = null, backLabe
             ) : (
               countLabel(d.commentCount, 'comment')
             )}
+            <ViewCount kind="article" id={d.postId} count={d.viewCount} isOwn={isAuthorSession} words before=" · " />
           </p>
 
           {/* Author-only reveal: who unlocked this article (same author-gated

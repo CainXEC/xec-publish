@@ -15,6 +15,8 @@ import FeedBody from '@/components/feed/FeedBody'
 import PostCopyLink from '@/components/feed/PostCopyLink'
 import PostManageIcons from '@/components/feed/PostManageIcons'
 import TranslateButton from '@/components/TranslateButton'
+import ViewCount from '@/components/ViewCount'
+import { usePostView } from '@/lib/viewTracker'
 import { isSelectingWithin, wasDrag } from '@/lib/selectionGuard'
 import {
   getMyPinnedTxid,
@@ -319,6 +321,8 @@ export default function FeedPost({ post, onReplied, onQuoted, viewerAccountId = 
     !post.deleted &&
     !!viewerAccountId &&
     post.author_account_id === viewerAccountId
+
+  usePostView(seenElRef, post.txid, !post.deleted && !isOwn)
 
   // The overflow menu (Follow + Block) shows only to a signed-in viewer looking
   // at someone else's live post.
@@ -736,6 +740,9 @@ export default function FeedPost({ post, onReplied, onQuoted, viewerAccountId = 
               setTranslatedOptions(null)
             }}
           />
+        ) : null}
+        {!post.deleted ? (
+          <ViewCount kind="post" id={post.txid} count={post.viewCount} isOwn={isOwn} />
         ) : null}
       </div>
 

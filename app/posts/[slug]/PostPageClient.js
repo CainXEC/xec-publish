@@ -34,6 +34,8 @@ import ArticleAudioPlayer from '@/components/ArticleAudioPlayer'
 import Avatar from '@/components/Avatar'
 import MoreStories from '@/components/MoreStories'
 import RoughUsd from '@/components/RoughUsd'
+import ViewCount from '@/components/ViewCount'
+import { useArticleView } from '@/lib/viewTracker'
 
 // Server and client must render the SAME text on first paint, or React throws
 // a hydration mismatch (#418): the server runs in UTC, the browser in the
@@ -89,6 +91,7 @@ export default function PostPageClient({
   initialAuthorAccountId = null,
   initialUnlockCount,
   initialCommentCount,
+  viewCount = null, // null = not shown to the public
   slug = '',
 }) {
   const router = useRouter()
@@ -148,6 +151,7 @@ export default function PostPageClient({
   const isAuthorSession = Boolean(
     me?.authorId && post?.author_id && me.authorId === post.author_id,
   )
+  useArticleView(post?.id, !isAuthorSession)
 
   useEffect(() => {
     setMounted(true)
@@ -1004,6 +1008,8 @@ export default function PostPageClient({
               >
                 💬 <span>{commentCount ?? '–'}</span>
               </button>
+
+              <ViewCount kind="article" id={post?.id} count={viewCount} isOwn={isAuthorSession} className="metaitem" />
 
               <TranslateButton
                 kind="article"

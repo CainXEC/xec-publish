@@ -754,6 +754,7 @@ html:not(.dark) .pow-feed .poll-res.mine .poll-res-fill{background:rgba(18,112,6
 .pow-feed .replybtn{background:none;border:none;color:var(--dim);font:inherit;font-size:13px;cursor:pointer;padding:2px 0;
   transition:color .15s;}
 .pow-feed .replybtn:hover{color:var(--cyan);}
+.pow-feed .viewcount{color:var(--dim);font-size:13px;white-space:nowrap;}
 .pow-feed .delbtn{background:none;border:none;color:var(--dim);font:inherit;font-size:13px;cursor:pointer;padding:2px 0;
   transition:color .15s;}
 .pow-feed .delbtn:hover{color:var(--no);}

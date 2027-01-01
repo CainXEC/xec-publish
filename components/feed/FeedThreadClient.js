@@ -20,6 +20,8 @@ import FeedBody from '@/components/feed/FeedBody'
 import MintCard from '@/components/feed/MintCard'
 import PollCard from '@/components/feed/PollCard'
 import TranslateButton from '@/components/TranslateButton'
+import ViewCount from '@/components/ViewCount'
+import { usePostView } from '@/lib/viewTracker'
 import OnboardingStrip from '@/components/onboarding/OnboardingStrip'
 import { getTranslation } from '@/lib/translateStore'
 import { isSelectingWithin, wasDrag } from '@/lib/selectionGuard'
@@ -410,6 +412,9 @@ export default function FeedThreadClient({
   const isOwnRoot =
     !rootDeleted && !!viewerAccountId && post?.author_account_id === viewerAccountId
 
+  const rootElRef = useRef(null)
+  usePostView(rootElRef, post?.txid, !rootDeleted && !isOwnRoot)
+
   const handleDeleteRoot = async () => {
     if (deletingRoot) return
     if (
@@ -502,6 +507,7 @@ export default function FeedThreadClient({
               it spans full width (content aligned to the dot), with the dot, byline
               and timestamp all on one line above the body. */}
           <article
+            ref={rootElRef}
             id={post?.txid ? `post-${post.txid}` : undefined}
             className={`tnode focused${hasAncestors ? ' lineup' : ''}${forumSlug ? ' forumpost' : ''}${jumpHighlight ? ' pow-jump' : ''}`}
           >
@@ -663,6 +669,9 @@ export default function FeedThreadClient({
                   >
                     Share to feed
                   </button>
+                ) : null}
+                {!rootDeleted ? (
+                  <ViewCount kind="post" id={post.txid} count={post.viewCount} isOwn={isOwnRoot} />
                 ) : null}
               </div>
               {showReply ? (
