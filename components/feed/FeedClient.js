@@ -9,6 +9,7 @@ import FeedPost, { MintDigestRow } from '@/components/feed/FeedPost'
 import ForumDirectory from '@/components/feed/ForumDirectory'
 import FeedTopbar from '@/components/feed/FeedTopbar'
 import HomeReader from '@/components/feed/HomeReader'
+import { useWideFrontPage } from '@/components/feed/useWideFrontPage'
 import ThreadPane from '@/components/feed/ThreadPane'
 import OnboardingStrip from '@/components/onboarding/OnboardingStrip'
 import StarterXecCard from '@/components/onboarding/StarterXecCard'
@@ -75,6 +76,11 @@ export default function FeedClient({
   // all survive the detour; each pane's "Open full page ↗" link is the
   // shareable URL.
   const [pane, setPane] = useState(null) // {kind:'article',slug} | {kind:'thread',txid} | null
+  const openSlug = pane?.kind === 'article' ? pane.slug : null
+  const { wide, expanded, setWide, notePlace, paperRef } = useWideFrontPage({
+    paneOpen: pane !== null,
+    openSlug,
+  })
   // Mobile: the top composer is hidden and replaced by a floating pen-nib button
   // that opens the composer as a bottom sheet. Desktop keeps the inline composer.
   const [composeOpen, setComposeOpen] = useState(false)
@@ -113,7 +119,8 @@ export default function FeedClient({
       if (hideTimer) clearTimeout(hideTimer)
     }
   }, [])
-  const paneOpenRef = useRef(false)
+  // True while something (a pane, or the full-screen front page) covers the feed.
+  const feedHiddenRef = useRef(wide)
   const feedScrollRef = useRef(0)
   // The pane is a WIDE-SHELL behavior: on phones a post click must keep
   // navigating to the thread page, where the browser back gesture works as
@@ -127,14 +134,22 @@ export default function FeedClient({
     return () => mq.removeEventListener('change', update)
   }, [])
 
-  const openPane = useCallback((next) => {
-    // Only remember the feed position on the FIRST open — swapping content
-    // inside an already-open pane (thread → thread) must not clobber it.
-    if (!paneOpenRef.current) feedScrollRef.current = window.scrollY
-    paneOpenRef.current = true
-    setPane(next)
+  const leaveFeed = useCallback(() => {
+    // Only remember the feed position when it's the feed we're leaving — swapping
+    // content inside an already-open pane (thread → thread) must not clobber it.
+    if (!feedHiddenRef.current) feedScrollRef.current = window.scrollY
+    feedHiddenRef.current = true
+    notePlace()
     window.scrollTo(0, 0)
-  }, [])
+  }, [notePlace])
+
+  const openPane = useCallback(
+    (next) => {
+      leaveFeed()
+      setPane(next)
+    },
+    [leaveFeed],
+  )
 
   const openStory = useCallback(
     (slug) => {
@@ -150,13 +165,16 @@ export default function FeedClient({
       const t = String(txid ?? '').trim().toLowerCase()
       if (/^[0-9a-f]{64}$/.test(t)) {
         openPane({ kind: 'thread', txid: t, seed: seed && seed.txid ? seed : null })
+        setWide(false) // a thread belongs to the feed, so closing it goes there
       }
     },
-    [openPane],
+    [openPane, setWide],
   )
 
-  const closeReader = useCallback(() => {
-    paneOpenRef.current = false
+  const backToFeed = useCallback(() => {
+    feedHiddenRef.current = false
+    notePlace()
+    setWide(false)
     setPane(null)
     // Two restore attempts: the rAF can fire before the feed is back in the
     // DOM (the short reader clamps any scroll to ~0), so a second assert
@@ -164,22 +182,32 @@ export default function FeedClient({
     const y = feedScrollRef.current
     requestAnimationFrame(() => window.scrollTo(0, y))
     setTimeout(() => window.scrollTo(0, y), 200)
-  }, [])
+  }, [notePlace, setWide])
+
+  // The front page on its own, closing whatever was open beside it.
+  const expandFrontPage = useCallback(() => {
+    leaveFeed()
+    setWide(true)
+    setPane(null)
+  }, [leaveFeed, setWide])
+
+  // Closing an article goes back to wherever it was opened from.
+  const closeReader = wide ? expandFrontPage : backToFeed
 
   // While reading, the PROOFOFWRITING banner means "back to the feed" — catch
   // it before the topbar's own handler (which would reload the page).
   useEffect(() => {
-    if (!pane) return
+    if (!pane && !wide) return
     const onCapture = (e) => {
       if (e.target.closest?.('.wordmark')) {
         e.preventDefault()
         e.stopPropagation()
-        closeReader()
+        backToFeed()
       }
     }
     document.addEventListener('click', onCapture, true)
     return () => document.removeEventListener('click', onCapture, true)
-  }, [pane, closeReader])
+  }, [pane, wide, backToFeed])
 
   // The mobile Feed/Forums strip sticks directly under the sticky topbar. Pin it
   // to the topbar's EXACT rendered height (as a CSS var) so its resting position
@@ -608,7 +636,7 @@ export default function FeedClient({
   }, [loadingNew, fetchScope, patchTab])
 
   return (
-    <div className="pow-feed has-rail live-shell">
+    <div className={`pow-feed has-rail live-shell${expanded ? ' paper-wide' : ''}`}>
       <style>{FEED_CSS}</style>
 
       <FeedTopbar signedIn={signedIn} isAuthor={isAuthor} liveRail />
@@ -620,16 +648,18 @@ export default function FeedClient({
           each tier lays out cleanly; below 1100px this wrapper is a plain
           block and phones render exactly as before. */}
       <div className="feed-cols">
-      <aside className="feed-paper" aria-label="The front page — long-form writing">
+      <aside className="feed-paper" ref={paperRef} aria-label="The front page — long-form writing">
         <ArticleRail
           closedMinWidth={DESKTOP_MIN}
-          currentSlug={pane?.kind === 'article' ? pane.slug : null}
+          currentSlug={openSlug}
           onOpenStory={openStory}
+          expanded={expanded}
+          onToggleExpanded={expanded ? backToFeed : expandFrontPage}
         />
       </aside>
       <main className="wrap feed-main">
         {pane?.kind === 'article' ? (
-          <HomeReader key={pane.slug} slug={pane.slug} onClose={closeReader} onOpenStory={openStory} />
+          <HomeReader key={pane.slug} slug={pane.slug} onClose={closeReader} onOpenStory={openStory} backLabel={wide ? '← Front page' : undefined} />
         ) : null}
         {pane?.kind === 'thread' ? (
           <ThreadPane
@@ -645,7 +675,7 @@ export default function FeedClient({
             rail is open (CSS-hidden whenever the side column carries it). Its own
             matchMedia gate means only one placement fetches at a time. */}
         <div className="feed-topstories">
-          <ArticleRail variant="top" closedMinWidth={DESKTOP_MIN} />
+          <ArticleRail variant="top" closedMinWidth={DESKTOP_MIN} onToggleExpanded={expandFrontPage} />
         </div>
         {/* Onboarding (Pieces 1 & 3): a logged-out visitor gets the get-started
             strip; a brand-new, unfunded logged-in account gets the claim card.

@@ -135,7 +135,7 @@ function Lead({ story, rank, now, onOpen, unlocksWhen }) {
   const open = onOpen ? (e) => onOpen(e, story.slug) : undefined
   const preview = articlePreview(story.teaser)
   return (
-    <div className={`np-lead${now ? ' now' : ''}`}>
+    <div className={`np-lead${now ? ' now' : ''}`} data-story={story.slug}>
       <Link
         className="np-lead-hl"
         href={href}
@@ -175,6 +175,7 @@ function StoryRow({ story, rank, now, onOpen, unlocksWhen }) {
   return (
     <Link
       className={`np-rank${now ? ' now' : ''}`}
+      data-story={story.slug}
       href={href}
       onClick={open}
       {...(open ? warm(story.slug) : {})}
@@ -190,6 +191,20 @@ function StoryRow({ story, rank, now, onOpen, unlocksWhen }) {
   )
 }
 
+// Home page, desktop: the front page on its own, filling the screen, and back.
+function ExpandButton({ expanded, onToggle }) {
+  const action = expanded ? 'Back to the feed' : 'Expand the front page'
+  return (
+    <button type="button" className="np-expand" onClick={onToggle} aria-expanded={expanded} aria-label={action} title={action}>
+      <span className="np-expand-word">{expanded ? 'Back to feed' : 'Expand'}</span>
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"
+        strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d={expanded ? 'M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7' : 'M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7'} />
+      </svg>
+    </button>
+  )
+}
+
 export default function ArticleRail({
   minWidth = WIDE_RAIL_MIN,
   // With the live rail closed there's room for the front page at a narrower
@@ -202,6 +217,10 @@ export default function ArticleRail({
   // compact reflow in the 1100–1279 band while the live rail is open: neither the
   // side column nor the mobile Paper tab, so the front page would otherwise vanish.
   variant = 'rail',
+  // Home page only: whether the front page is filling the screen, and the button's
+  // action (no button without it). See useWideFrontPage.js.
+  expanded = false,
+  onToggleExpanded = null,
 }) {
   // The front page only fetches where it can actually show — the rail above its
   // breakpoint, the compact reflow in the gap band below it.
@@ -209,7 +228,8 @@ export default function ArticleRail({
   const liveRailOpen = useLiveRailOpen()
   const { stories: loaded, range, changeRange, hasMore, more, loadMore, rootRef, moreRef } =
     useArticleRail({ active, compact: variant === 'top', defaultRange: DEFAULT_RANGE })
-  const railMin = closedMinWidth != null && !liveRailOpen ? closedMinWidth : minWidth
+  // Filling the screen, it has the whole desktop width to itself.
+  const railMin = expanded ? DESKTOP_MIN : closedMinWidth != null && !liveRailOpen ? closedMinWidth : minWidth
 
   useEffect(() => {
     // Live rail closed → railMin is 1100, so 'top' asks for an empty range and
@@ -349,10 +369,15 @@ export default function ArticleRail({
       renderList(variant === 'top' ? null : interceptOpen, { compact: variant === 'top' })
     )
 
+  const expandButton = onToggleExpanded ? <ExpandButton expanded={expanded} onToggle={onToggleExpanded} /> : null
+
   if (variant === 'top') {
     return (
       <div className="npaper npaper-top" ref={rootRef}>
-        <div className="np-mast">The front page</div>
+        <div className="np-head">
+          <div className="np-mast">The front page</div>
+          {expandButton}
+        </div>
         <div className="np-filterbar">{Filter}</div>
         {body}
         <div className="np-foot">
@@ -364,10 +389,13 @@ export default function ArticleRail({
 
   return (
     <div className="npaper" ref={rootRef}>
-      <div className="np-mast">The front page</div>
-      <FrontPageClock />
-      <div className="np-filterbar">{Filter}</div>
-      {body}
+      <div className="np-head">
+        <div className="np-mast">The front page</div>
+        {expandButton}
+        <FrontPageClock />
+        <div className="np-filterbar">{Filter}</div>
+      </div>
+      <div className="np-list">{body}</div>
       <div className="np-foot">
         <Link href="/dashboard">Write and Publish for 1,000 XEC</Link>
       </div>

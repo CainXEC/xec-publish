@@ -70,6 +70,11 @@ export function isRestoreNavigation() {
   return isRecent(POP_NAV_KEY) || isRecent(FORCE_RESTORE_KEY)
 }
 
+/** True only for the browser's own back/forward (not an in-page "← Feed"). */
+export function isBackNavigation() {
+  return isRecent(POP_NAV_KEY)
+}
+
 export function requestScrollRestoreOnNextNav() {
   markTimestamp(FORCE_RESTORE_KEY)
 }
