@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createHash } from 'node:crypto'
 import sharp from 'sharp'
+import { animation, reorderGif } from '../helpers/animation'
 
 // Real sharp (the cleaning is the thing under test); fake login, rate limit,
 // database + storage, and safety check.
@@ -10,6 +11,7 @@ const mocks = vi.hoisted(() => {
     acct: { accountId: '11111111-1111-1111-1111-111111111111' },
     rateLimit: vi.fn(),
     moderateImage: vi.fn(),
+    moderateAnimation: vi.fn(),
     ModerationUnavailableError,
     rows: new Map(),
     uploads: [],
@@ -21,6 +23,7 @@ vi.mock('@/lib/authHelpers', () => ({ getAuthedAccount: async () => mocks.acct }
 vi.mock('@/lib/rateLimit', () => ({ rateLimit: mocks.rateLimit }))
 vi.mock('@/lib/moderateImage', () => ({
   moderateImage: mocks.moderateImage,
+  moderateAnimation: mocks.moderateAnimation,
   ModerationUnavailableError: mocks.ModerationUnavailableError,
 }))
 vi.mock('@/lib/db', () => ({
@@ -75,6 +78,7 @@ describe('POST /api/feed/images', () => {
     mocks.acct = { accountId: '11111111-1111-1111-1111-111111111111' }
     mocks.rateLimit.mockReset().mockResolvedValue(true)
     mocks.moderateImage.mockReset().mockResolvedValue({ allowed: true, category: 'none', reason: 'ok' })
+    mocks.moderateAnimation.mockReset().mockResolvedValue({ allowed: true, category: 'none', reason: 'ok' })
     mocks.rows.clear()
     mocks.uploads.length = 0
     mocks.upserts.length = 0
@@ -185,6 +189,99 @@ describe('POST /api/feed/images', () => {
   it('refuses an oversized upload', async () => {
     const big = Buffer.alloc(4 * 1024 * 1024 + 1)
     expect((await post(big)).status).toBe(413)
+  })
+
+  describe('a moving picture', () => {
+    const RGB = ['#ff0000', '#00ff00', '#0000ff']
+    /** Is this colour anywhere in these JPEGs? */
+    const showsColour = async (jpegs, hex) => {
+      const want = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+      for (const jpeg of jpegs) {
+        const px = await sharp(jpeg).raw().toBuffer()
+        for (let i = 0; i < px.length; i += 3) {
+          if (want.every((v, c) => Math.abs(px[i + c] - v) < 12)) return true
+        }
+      }
+      return false
+    }
+
+    it.each(['gif', 'webp'])('keeps a %s moving: every frame, its timing and its looping', async (format) => {
+      const res = await post(await animation(RGB, { format, delay: 120, loop: 2, exif: format === 'webp' }), `image/${format}`)
+      expect(res.status).toBe(200)
+      const body = await res.json()
+      expect(body).toMatchObject({ ok: true, width: 60, height: 40 }) // one frame's size, not the stack's
+
+      const { path, bytes } = mocks.uploads[0]
+      expect(path).toBe(`${createHash('sha256').update(bytes).digest('hex')}.webp`)
+      const stored = await sharp(bytes).metadata()
+      expect(stored).toMatchObject({ format: 'webp', pages: 3, delay: [120, 120, 120], loop: 2 })
+      expect(stored.exif).toBeUndefined()
+      expect(mocks.upserts.at(-1)).toMatchObject({ status: 'ok', width: 60, height: 40 })
+    })
+
+    it('shrinks a large one and still keeps it moving', async () => {
+      const res = await post(await animation(RGB, { width: 2400, height: 1200 }), 'image/gif')
+      expect(await res.json()).toMatchObject({ ok: true, width: 2048, height: 1024 })
+      expect((await sharp(mocks.uploads[0].bytes).metadata()).pages).toBe(3)
+    })
+
+    it('safety-checks every frame, so nothing can hide in a later one', async () => {
+      const colours = Array.from({ length: 40 }, (_, i) => (i % 2 ? '#202020' : '#e0e0e0'))
+      colours[30] = '#ff00ff'
+      await post(await animation(colours), 'image/gif')
+      expect(mocks.moderateImage).not.toHaveBeenCalled()
+      expect(mocks.moderateAnimation).toHaveBeenCalledTimes(1)
+      const [sheets] = mocks.moderateAnimation.mock.calls[0]
+      expect(sheets).toHaveLength(4)
+      expect(await showsColour(sheets, '#ff00ff')).toBe(true)
+      expect(await showsColour(sheets, '#00ffff')).toBe(false)
+    })
+
+    it('takes a GIF that holds the same frame for a while', async () => {
+      const res = await post(reorderGif(await animation(RGB), [0, 1, 1, 1, 2, 2]), 'image/gif')
+      expect(res.status).toBe(200)
+      expect((await sharp(mocks.uploads[0].bytes).metadata()).delay).toEqual([80, 240, 160])
+    })
+
+    it('treats a GIF whose frames are all the same as a still picture', async () => {
+      expect((await post(reorderGif(await animation(RGB), [0, 0, 0]), 'image/gif')).status).toBe(200)
+      expect(mocks.moderateImage).toHaveBeenCalledTimes(1)
+      expect(mocks.moderateAnimation).not.toHaveBeenCalled()
+    })
+
+    it('never stores one that is refused, or that could not be checked', async () => {
+      const gif = await animation(RGB)
+      mocks.moderateAnimation.mockRejectedValueOnce(new mocks.ModerationUnavailableError('down'))
+      expect((await post(gif, 'image/gif')).status).toBe(503)
+      mocks.moderateAnimation.mockResolvedValueOnce({ allowed: false, category: 'sexual', reason: 'nudity' })
+      expect((await post(gif, 'image/gif')).status).toBe(422)
+      expect(mocks.uploads).toHaveLength(0)
+      expect(mocks.upserts.at(-1)).toMatchObject({ status: 'blocked', category: 'sexual' })
+    })
+
+    it('says so when one is too long or too large to process', async () => {
+      const long = await animation(
+        Array.from({ length: 301 }, (_, i) => (i % 2 ? '#202020' : '#e0e0e0')),
+        { width: 8, height: 8 },
+      )
+      const huge = await animation(RGB, { format: 'webp' })
+      huge.writeUIntLE(4_499, 24, 3) // three 4,500 × 4,500 frames: 61 million pixels
+      huge.writeUIntLE(4_499, 27, 3)
+      for (const gif of [long, huge]) {
+        const res = await post(gif, 'image/gif')
+        expect(res.status).toBe(413)
+        expect((await res.json()).error).toMatch(/too long or too large/)
+      }
+      expect(mocks.moderateAnimation).not.toHaveBeenCalled()
+    })
+
+    it('stays still as a profile picture', async () => {
+      mocks.acct = { ...mocks.acct, handle: 'cain' }
+      const res = await post(await animation(RGB), 'image/gif', '?for=profile')
+      expect(await res.json()).toMatchObject({ ok: true, width: 400, height: 400 })
+      expect((await sharp(mocks.uploads[0].bytes).metadata()).pages).toBeUndefined()
+      expect(mocks.moderateImage).toHaveBeenCalledTimes(1)
+    })
   })
 
   describe('?for=profile', () => {

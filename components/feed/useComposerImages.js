@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FEED_IMAGE_MAX } from '@/lib/feedImages'
+import { isAnimatedImage } from '@/lib/isAnimatedImage'
 
 // =============================================================================
 //  useComposerImages — the pictures attached to one composer (ComposeBox).
@@ -16,10 +17,17 @@ import { FEED_IMAGE_MAX } from '@/lib/feedImages'
 // =============================================================================
 
 const SEND_AS_IS_MAX = 3.5 * 1024 * 1024
+// A moving picture can't be shrunk here without losing its motion, so it may use
+// everything the server takes (MAX_UPLOAD_BYTES in /api/feed/images).
+const ANIMATED_MAX = 4 * 1024 * 1024
 const AS_IS_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif'])
+const ANIMATED_TYPES = new Set(['image/gif', 'image/webp'])
 const MAX_SIDE = 2048
 
 let nextId = 1
+
+/** A picture we could read but won't take; its message is for the writer. */
+class PictureRefusedError extends Error {}
 
 /** Load a file into an <img> (browsers apply the photo's rotation flag here). */
 function loadImage(url) {
@@ -34,10 +42,15 @@ function loadImage(url) {
 /**
  * The bytes to upload for one picked file: small ordinary pictures go as they
  * are (keeps a PNG's transparency); anything big, or a type the server doesn't
- * take directly, is redrawn at ≤2048px as a JPEG.
+ * take directly, is redrawn at ≤2048px as a JPEG. A GIF that moves is never
+ * redrawn (that would leave one still frame): it goes as it is, or is refused.
  */
 export async function prepareUpload(file) {
   if (file.size <= SEND_AS_IS_MAX && AS_IS_TYPES.has(file.type)) return file
+  if (ANIMATED_TYPES.has(file.type) && isAnimatedImage(new Uint8Array(await file.arrayBuffer()))) {
+    if (file.size <= ANIMATED_MAX) return file
+    throw new PictureRefusedError('That GIF is too big (4 MB max). Try a shorter or smaller one.')
+  }
   const url = URL.createObjectURL(file)
   try {
     const img = await loadImage(url)
@@ -92,7 +105,8 @@ export async function uploadPicture(file, { forProfile = false } = {}) {
   let body
   try {
     body = await prepareUpload(file)
-  } catch {
+  } catch (err) {
+    if (err instanceof PictureRefusedError) throw err
     throw new Error('Use a JPG, PNG, WebP or GIF picture.')
   }
   let res

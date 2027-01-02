@@ -8,7 +8,8 @@ import { adminDb } from '@/lib/db'
 import { getAuthedAccount } from '@/lib/authHelpers'
 import { rateLimit } from '@/lib/rateLimit'
 import { FEED_IMAGE_BUCKET, PROFILE_PICTURE_SIDE } from '@/lib/feedImages'
-import { moderateImage, ModerationUnavailableError } from '@/lib/moderateImage'
+import { animationSheets } from '@/lib/animationSheets'
+import { moderateAnimation, moderateImage, ModerationUnavailableError } from '@/lib/moderateImage'
 
 // =============================================================================
 //  POST /api/feed/images — upload ONE picture for a feed post.
@@ -21,12 +22,15 @@ import { moderateImage, ModerationUnavailableError } from '@/lib/moderateImage'
 //  2. Cleaned: decoded and re-encoded to WebP by sharp — turned upright, capped
 //     at 2048px, and every bit of metadata (GPS location, camera, comments)
 //     dropped. Anything sharp can't decode as an ordinary picture is refused.
-//  3. Safety-checked (lib/moderateImage) on a small copy. A refused picture is
+//     A GIF (or animated WebP) keeps all its frames and becomes an animated WebP,
+//     usually around a third of the GIF's size.
+//  3. Safety-checked (lib/moderateImage) on a small copy — for an animation, on
+//     every one of its frames (lib/animationSheets). A refused picture is
 //     recorded in feed_images as 'blocked' and its file is NEVER stored.
 //  4. Stored in the public `feed-images` bucket as <sha256>.webp and recorded.
 //
 //  ?for=profile uploads a PROFILE PICTURE instead: handle owners only, and step 2
-//  crops it to a 400×400 square. Same check, same bucket; it's shown only once
+//  crops it to a 400×400 square (always still). Same check, same bucket; it's shown only once
 //  it's paid for (app/api/profile/picture).
 //
 //  Returns { ok, hash, width, height }. The composer puts [image:<hash>] in the
@@ -34,7 +38,13 @@ import { moderateImage, ModerationUnavailableError } from '@/lib/moderateImage'
 // =============================================================================
 
 const MAX_UPLOAD_BYTES = 4 * 1024 * 1024
+const MAX_STORED_BYTES = 4 * 1024 * 1024 // the bucket's own limit (sql/feed_images.sql)
 const MAX_SIDE = 2048
+// Pixels the engine will decode — for an animation, all its frames added up.
+const MAX_PIXELS = 50_000_000
+// Every frame is safety-checked at a fixed cost, so more frames = a smaller look at
+// each (lib/animationSheets). Past this they'd be too small to judge.
+const MAX_FRAMES = 300
 const CHECK_SIDE = 1024
 const ALLOWED_FORMATS = new Set(['jpeg', 'png', 'webp', 'gif'])
 // The only file readers the image engine may use. Everything else is switched off
@@ -46,6 +56,8 @@ const UPLOADS_PER_HOUR = 30
 
 const REFUSED_MESSAGE =
   'This picture can’t be posted. Pictures with nudity, gore or hateful imagery aren’t allowed.'
+
+const ANIMATION_TOO_BIG = 'That GIF is too long or too large. Try a shorter or smaller one.'
 
 function fail(status, error) {
   return NextResponse.json({ ok: false, error }, { status })
@@ -115,27 +127,50 @@ export async function POST(request) {
   }
 
   // ---- 2. clean ------------------------------------------------------------
-  let cleaned
+  let bytes
+  let width
+  let height
+  let frames
   try {
-    const opts = { limitInputPixels: 50_000_000, failOn: 'error' }
+    const opts = { limitInputPixels: MAX_PIXELS, failOn: 'error' }
     const meta = await sharp(input, opts).metadata()
     if (!ALLOWED_FORMATS.has(meta.format)) {
       return fail(415, 'Use a JPG, PNG, WebP or GIF picture.')
     }
-    cleaned = await sharp(input, opts)
-      .rotate() // apply the phone's orientation flag before the flag is dropped
-      .resize(
-        forProfile
-          ? { width: PROFILE_PICTURE_SIDE, height: PROFILE_PICTURE_SIDE, fit: 'cover' }
-          : { width: MAX_SIDE, height: MAX_SIDE, fit: 'inside', withoutEnlargement: true },
-      )
-      .webp({ quality: 82 })
-      .toBuffer({ resolveWithObject: true })
+    frames = meta.pages ?? 1
+    if (frames > 1 && !forProfile) {
+      if (frames > MAX_FRAMES || meta.width * meta.height * frames > MAX_PIXELS) {
+        return fail(413, ANIMATION_TOO_BIG)
+      }
+      // Timing and looping carry over by themselves.
+      bytes = await sharp(input, { ...opts, animated: true })
+        .resize({ width: MAX_SIDE, height: MAX_SIDE, fit: 'inside', withoutEnlargement: true })
+        .webp({ quality: 82, effort: 2 }) // about twice as fast as the default, 1% bigger
+        .toBuffer()
+      if (bytes.length > MAX_STORED_BYTES) return fail(413, ANIMATION_TOO_BIG)
+      // Ask the finished file: a run of identical frames is merged as it's written.
+      const stored = await sharp(bytes, opts).metadata()
+      width = stored.width
+      height = stored.height
+      frames = stored.pages ?? 1
+    } else {
+      const cleaned = await sharp(input, opts)
+        .rotate() // apply the phone's orientation flag before the flag is dropped
+        .resize(
+          forProfile
+            ? { width: PROFILE_PICTURE_SIDE, height: PROFILE_PICTURE_SIDE, fit: 'cover' }
+            : { width: MAX_SIDE, height: MAX_SIDE, fit: 'inside', withoutEnlargement: true },
+        )
+        .webp({ quality: 82 })
+        .toBuffer({ resolveWithObject: true })
+      bytes = cleaned.data
+      width = cleaned.info.width
+      height = cleaned.info.height
+      frames = 1
+    }
   } catch {
     return fail(415, 'That file isn’t a picture we can use.')
   }
-  const bytes = cleaned.data
-  const { width, height } = cleaned.info
   const hash = createHash('sha256').update(bytes).digest('hex')
 
   const db = adminDb()
@@ -155,12 +190,16 @@ export async function POST(request) {
   // ---- 3. safety check -----------------------------------------------------
   let verdict
   try {
-    const small = await sharp(bytes)
-      .resize({ width: CHECK_SIDE, height: CHECK_SIDE, fit: 'inside', withoutEnlargement: true })
-      .flatten({ background: '#ffffff' })
-      .jpeg({ quality: 80 })
-      .toBuffer()
-    verdict = await moderateImage(small)
+    if (frames > 1) {
+      verdict = await moderateAnimation(await animationSheets(sharp, bytes, { width, height, frames }))
+    } else {
+      const small = await sharp(bytes)
+        .resize({ width: CHECK_SIDE, height: CHECK_SIDE, fit: 'inside', withoutEnlargement: true })
+        .flatten({ background: '#ffffff' })
+        .jpeg({ quality: 80 })
+        .toBuffer()
+      verdict = await moderateImage(small)
+    }
   } catch (err) {
     const why = err instanceof ModerationUnavailableError ? err.message : String(err)
     console.error('[feed-images] safety check unavailable:', why)
