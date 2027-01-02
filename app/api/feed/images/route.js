@@ -7,15 +7,19 @@ import { NextResponse } from 'next/server'
 import { adminDb } from '@/lib/db'
 import { getAuthedAccount } from '@/lib/authHelpers'
 import { rateLimit } from '@/lib/rateLimit'
+import { BIG_GIF_BYTES, MAX_PARTS } from '@/lib/bigGif'
 import { FEED_IMAGE_BUCKET, PROFILE_PICTURE_SIDE } from '@/lib/feedImages'
 import { animationSheets } from '@/lib/animationSheets'
 import { moderateAnimation, moderateImage, ModerationUnavailableError } from '@/lib/moderateImage'
+import { isUploadId, joinParts } from '@/lib/uploadParts'
 
 // =============================================================================
 //  POST /api/feed/images — upload ONE picture for a feed post.
 //
 //  Body: the raw picture bytes (the composer already shrank it to ≤2048px JPEG
-//  in the browser, so it's well under Vercel's 4.5 MB request limit).
+//  in the browser, so it's well under Vercel's 4.5 MB request limit). A GIF over
+//  4 MB can't be shrunk there, so it's sent in pieces first (./part, up to 15 MB)
+//  and this is called with ?id=<uuid>&parts=<count> and no body.
 //
 //  1. Logged-in accounts only, rate-limited per account (uploads happen BEFORE
 //     the post is paid for, so they need their own brake).
@@ -23,7 +27,8 @@ import { moderateAnimation, moderateImage, ModerationUnavailableError } from '@/
 //     at 2048px, and every bit of metadata (GPS location, camera, comments)
 //     dropped. Anything sharp can't decode as an ordinary picture is refused.
 //     A GIF (or animated WebP) keeps all its frames and becomes an animated WebP,
-//     usually around a third of the GIF's size.
+//     usually around a third of the GIF's size; a long or large one is also shown
+//     smaller, so it stays quick to load.
 //  3. Safety-checked (lib/moderateImage) on a small copy — for an animation, on
 //     every one of its frames (lib/animationSheets). A refused picture is
 //     recorded in feed_images as 'blocked' and its file is NEVER stored.
@@ -40,8 +45,11 @@ import { moderateAnimation, moderateImage, ModerationUnavailableError } from '@/
 const MAX_UPLOAD_BYTES = 4 * 1024 * 1024
 const MAX_STORED_BYTES = 4 * 1024 * 1024 // the bucket's own limit (sql/feed_images.sql)
 const MAX_SIDE = 2048
-// Pixels the engine will decode — for an animation, all its frames added up.
 const MAX_PIXELS = 50_000_000
+// The same for an animation, all its frames added up: what we'll read, and what we
+// keep (a 100-frame GIF is stored about 940px wide, sharp enough for the feed).
+const MAX_ANIMATION_PIXELS = 400_000_000
+const STORED_ANIMATION_PIXELS = 50_000_000
 // Every frame is safety-checked at a fixed cost, so more frames = a smaller look at
 // each (lib/animationSheets). Past this they'd be too small to judge.
 const MAX_FRAMES = 300
@@ -95,6 +103,42 @@ export async function GET() {
   }
 }
 
+/** An animation as a WebP that fits our limits, or null if it can't be made to. */
+async function animatedWebp(sharp, input, { width, height, frames }) {
+  let scale = Math.min(
+    1,
+    MAX_SIDE / Math.max(width, height),
+    Math.sqrt(STORED_ANIMATION_PIXELS / (width * height * frames)),
+  )
+  for (let attempt = 0; attempt < 3; attempt++) {
+    // Timing and looping carry over by themselves. Effort 2 is about twice as fast
+    // as the default and 1% bigger.
+    const bytes = await sharp(input, {
+      animated: true,
+      limitInputPixels: MAX_ANIMATION_PIXELS,
+      failOn: 'error',
+    })
+      .resize({ width: Math.max(1, Math.round(width * scale)) })
+      .webp({ quality: 82, effort: 2 })
+      .toBuffer()
+    if (bytes.length <= MAX_STORED_BYTES) return bytes
+    scale *= 0.9 * Math.sqrt(MAX_STORED_BYTES / bytes.length)
+  }
+  return null
+}
+
+/** The uploaded bytes: the request's body, or a big GIF's pieces put together. */
+async function readUpload(request, accountId) {
+  const params = new URL(request.url).searchParams
+  if (params.has('parts')) {
+    const id = params.get('id')
+    const count = Number(params.get('parts') || NaN)
+    if (!isUploadId(id) || !Number.isInteger(count) || count < 1 || count > MAX_PARTS) return Buffer.alloc(0)
+    return joinParts(adminDb().storage, accountId, id, count)
+  }
+  return Buffer.from(await request.arrayBuffer())
+}
+
 export async function POST(request) {
   const acct = await getAuthedAccount().catch(() => null)
   if (!acct?.accountId) return fail(401, 'Log in to add pictures.')
@@ -111,12 +155,16 @@ export async function POST(request) {
   if (declared > MAX_UPLOAD_BYTES) return fail(413, 'That picture is too big (4 MB max).')
   let input
   try {
-    input = Buffer.from(await request.arrayBuffer())
-  } catch {
+    input = await readUpload(request, acct.accountId)
+  } catch (err) {
+    console.error('[feed-images] could not read the upload:', err instanceof Error ? err.message : err)
     return fail(400, 'Could not read the picture.')
   }
   if (input.length === 0) return fail(400, 'No picture received.')
-  if (input.length > MAX_UPLOAD_BYTES) return fail(413, 'That picture is too big (4 MB max).')
+  const inParts = new URL(request.url).searchParams.has('parts')
+  if (input.length > (inParts ? BIG_GIF_BYTES : MAX_UPLOAD_BYTES)) {
+    return fail(413, inParts ? ANIMATION_TOO_BIG : 'That picture is too big (4 MB max).')
+  }
 
   let sharp
   try {
@@ -139,21 +187,18 @@ export async function POST(request) {
     }
     frames = meta.pages ?? 1
     if (frames > 1 && !forProfile) {
-      if (frames > MAX_FRAMES || meta.width * meta.height * frames > MAX_PIXELS) {
+      if (frames > MAX_FRAMES || meta.width * meta.height * frames > MAX_ANIMATION_PIXELS) {
         return fail(413, ANIMATION_TOO_BIG)
       }
-      // Timing and looping carry over by themselves.
-      bytes = await sharp(input, { ...opts, animated: true })
-        .resize({ width: MAX_SIDE, height: MAX_SIDE, fit: 'inside', withoutEnlargement: true })
-        .webp({ quality: 82, effort: 2 }) // about twice as fast as the default, 1% bigger
-        .toBuffer()
-      if (bytes.length > MAX_STORED_BYTES) return fail(413, ANIMATION_TOO_BIG)
+      bytes = await animatedWebp(sharp, input, { width: meta.width, height: meta.height, frames })
+      if (!bytes) return fail(413, ANIMATION_TOO_BIG)
       // Ask the finished file: a run of identical frames is merged as it's written.
       const stored = await sharp(bytes, opts).metadata()
       width = stored.width
       height = stored.height
       frames = stored.pages ?? 1
     } else {
+      if (input.length > MAX_UPLOAD_BYTES) return fail(413, 'That picture is too big (4 MB max).')
       const cleaned = await sharp(input, opts)
         .rotate() // apply the phone's orientation flag before the flag is dropped
         .resize(

@@ -3,7 +3,8 @@
 //  EmojiPicker.js — a small, dependency-free emoji picker.
 //
 //  Renders a trigger button; clicking it opens a themed popover with a search
-//  box and a scrollable grid of native Unicode emoji (lib/emojiData.js). On
+//  box, a row of category buttons and a scrollable grid of every native Unicode
+//  emoji (lib/emojiData.js, fetched the first time a picker is opened). On
 //  pick it calls onPick(char) and closes — the HOST decides where the character
 //  goes (splice at a textarea caret, or editor.insertContent for Tiptap). It
 //  carries no state about the target, so the same component serves the feed
@@ -15,7 +16,19 @@
 // =============================================================================
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { EMOJI_CATEGORIES, EMOJI_FLAT } from '@/lib/emojiData'
+
+/** One block of emoji. Clicks are handled by the scroll area, not per button. */
+function Grid({ items }) {
+  return (
+    <div className="emojipick-grid">
+      {items.map(([char, name]) => (
+        <button key={char} type="button" className="emojipick-em" title={name}>
+          {char}
+        </button>
+      ))}
+    </div>
+  )
+}
 
 export default function EmojiPicker({
   onPick,
@@ -27,6 +40,8 @@ export default function EmojiPicker({
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
+  const [data, setData] = useState(null) // lib/emojiData, once loaded
+  const [failed, setFailed] = useState(false)
   // Which way the popover opens. `direction` is the initial hint; on open we
   // measure the trigger and flip to whichever side has room, so it never clips
   // whether the composer sits at the top of the feed or a reply sits low.
@@ -34,6 +49,7 @@ export default function EmojiPicker({
   const rootRef = useRef(null)
   const triggerRef = useRef(null)
   const searchRef = useRef(null)
+  const scrollRef = useRef(null)
 
   // Auto-place on open: prefer the side (above/below the trigger) with more room.
   useEffect(() => {
@@ -68,11 +84,27 @@ export default function EmojiPicker({
     if (open) searchRef.current?.focus()
   }, [open])
 
-  const q = query.trim().toLowerCase()
   const results = useMemo(
-    () => (q ? EMOJI_FLAT.filter((it) => it.n.includes(q)) : null),
-    [q],
+    () => (data && query.trim() ? data.searchEmoji(query) : null),
+    [data, query],
   )
+
+  const toggle = () => {
+    setOpen((v) => !v)
+    if (data) return
+    setFailed(false)
+    import('@/lib/emojiData').then(setData, () => setFailed(true))
+  }
+
+  const jumpTo = (id) => {
+    setQuery('')
+    // After the search results (if any) give way to the full list.
+    requestAnimationFrame(() => {
+      const box = scrollRef.current
+      const section = box?.querySelector(`[data-cat="${id}"]`)
+      if (section) box.scrollTop += section.getBoundingClientRect().top - box.getBoundingClientRect().top
+    })
+  }
 
   const choose = (char) => {
     onPick?.(char)
@@ -94,7 +126,7 @@ export default function EmojiPicker({
         // mousedown-preventDefault keeps the composer/editor selection intact
         // while the popover opens (so caret-splice / insertContent land right).
         onMouseDown={(e) => e.preventDefault()}
-        onClick={() => setOpen((v) => !v)}
+        onClick={toggle}
       >
         {triggerLabel}
       </button>
@@ -115,44 +147,47 @@ export default function EmojiPicker({
             spellCheck={false}
             autoComplete="off"
           />
-          <div className="emojipick-scroll">
-            {results ? (
+          {data ? (
+            <div className="emojipick-tabs">
+              {data.EMOJI_CATEGORIES.map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  className="emojipick-tab"
+                  title={cat.label}
+                  aria-label={cat.label}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => jumpTo(cat.id)}
+                >
+                  {cat.icon}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          <div
+            className="emojipick-scroll"
+            ref={scrollRef}
+            onMouseDown={(e) => {
+              if (e.target.closest('.emojipick-em')) e.preventDefault()
+            }}
+            onClick={(e) => {
+              const picked = e.target.closest('.emojipick-em')
+              if (picked) choose(picked.textContent)
+            }}
+          >
+            {!data ? (
+              <p className="emojipick-empty">{failed ? 'Couldn’t load emoji. Close and try again.' : 'Loading…'}</p>
+            ) : results ? (
               results.length === 0 ? (
                 <p className="emojipick-empty">No emoji for “{query.trim()}”.</p>
               ) : (
-                <div className="emojipick-grid">
-                  {results.map((it) => (
-                    <button
-                      key={it.c}
-                      type="button"
-                      className="emojipick-em"
-                      title={it.n}
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => choose(it.c)}
-                    >
-                      {it.c}
-                    </button>
-                  ))}
-                </div>
+                <Grid items={results} />
               )
             ) : (
-              EMOJI_CATEGORIES.map((cat) => (
-                <div key={cat.id} className="emojipick-cat">
+              data.EMOJI_CATEGORIES.map((cat) => (
+                <div key={cat.id} className="emojipick-cat" data-cat={cat.id}>
                   <p className="emojipick-cat-label">{cat.label}</p>
-                  <div className="emojipick-grid">
-                    {cat.items.map((it) => (
-                      <button
-                        key={it.c}
-                        type="button"
-                        className="emojipick-em"
-                        title={it.n}
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => choose(it.c)}
-                      >
-                        {it.c}
-                      </button>
-                    ))}
-                  </div>
+                  <Grid items={cat.items} />
                 </div>
               ))
             )}

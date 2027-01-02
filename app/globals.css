@@ -453,6 +453,26 @@ input[type="search"]::-webkit-search-decoration {
 .emojipick-search:focus {
   border-color: var(--cyan, #0e6b74);
 }
+.emojipick-tabs {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+.emojipick-tab {
+  flex: 1;
+  background: transparent;
+  border: none;
+  border-radius: 7px;
+  cursor: pointer;
+  font-size: 15px;
+  line-height: 1;
+  padding: 6px 0;
+  opacity: 0.75;
+}
+.emojipick-tab:hover {
+  opacity: 1;
+  background: var(--accent-tint, rgba(127, 127, 127, 0.16));
+}
 .emojipick-scroll {
   max-height: min(244px, 46vh);
   overflow-y: auto;

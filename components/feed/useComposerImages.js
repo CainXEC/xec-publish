@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FEED_IMAGE_MAX } from '@/lib/feedImages'
 import { isAnimatedImage } from '@/lib/isAnimatedImage'
+import { BIG_GIF_BYTES, PART_BYTES } from '@/lib/bigGif'
 
 // =============================================================================
 //  useComposerImages — the pictures attached to one composer (ComposeBox).
@@ -17,9 +18,6 @@ import { isAnimatedImage } from '@/lib/isAnimatedImage'
 // =============================================================================
 
 const SEND_AS_IS_MAX = 3.5 * 1024 * 1024
-// A moving picture can't be shrunk here without losing its motion, so it may use
-// everything the server takes (MAX_UPLOAD_BYTES in /api/feed/images).
-const ANIMATED_MAX = 4 * 1024 * 1024
 const AS_IS_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif'])
 const ANIMATED_TYPES = new Set(['image/gif', 'image/webp'])
 const MAX_SIDE = 2048
@@ -43,13 +41,15 @@ function loadImage(url) {
  * The bytes to upload for one picked file: small ordinary pictures go as they
  * are (keeps a PNG's transparency); anything big, or a type the server doesn't
  * take directly, is redrawn at ≤2048px as a JPEG. A GIF that moves is never
- * redrawn (that would leave one still frame): it goes as it is, or is refused.
+ * redrawn (that would leave one still frame): it goes as it is, in pieces if it's
+ * big (sendInParts), or is refused. Profile pictures are always still, so there a
+ * big one is redrawn like any other picture.
  */
-export async function prepareUpload(file) {
+export async function prepareUpload(file, { forProfile = false } = {}) {
   if (file.size <= SEND_AS_IS_MAX && AS_IS_TYPES.has(file.type)) return file
-  if (ANIMATED_TYPES.has(file.type) && isAnimatedImage(new Uint8Array(await file.arrayBuffer()))) {
-    if (file.size <= ANIMATED_MAX) return file
-    throw new PictureRefusedError('That GIF is too big (4 MB max). Try a shorter or smaller one.')
+  if (!forProfile && ANIMATED_TYPES.has(file.type) && isAnimatedImage(new Uint8Array(await file.arrayBuffer()))) {
+    if (file.size <= BIG_GIF_BYTES) return file
+    throw new PictureRefusedError('That GIF is too big (15 MB max). Try a shorter or smaller one.')
   }
   const url = URL.createObjectURL(file)
   try {
@@ -94,6 +94,22 @@ export function imageFilesFrom(dataTransfer) {
   return out
 }
 
+/** Send a GIF too big for one request in pieces, then ask for it to be processed. */
+async function sendInParts(file) {
+  const id = crypto.randomUUID()
+  const count = Math.ceil(file.size / PART_BYTES)
+  const sent = await Promise.all(
+    Array.from({ length: count }, (_, n) =>
+      fetch(`/api/feed/images/part?id=${id}&n=${n}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/octet-stream' },
+        body: file.slice(n * PART_BYTES, (n + 1) * PART_BYTES),
+      }),
+    ),
+  )
+  return sent.find((res) => !res.ok) ?? fetch(`/api/feed/images?id=${id}&parts=${count}`, { method: 'POST' })
+}
+
 /**
  * Upload ONE picked picture: shrink it if needed, send it to /api/feed/images
  * (which cleans it, runs the safety check and stores it) and resolve to its
@@ -104,18 +120,21 @@ export function imageFilesFrom(dataTransfer) {
 export async function uploadPicture(file, { forProfile = false } = {}) {
   let body
   try {
-    body = await prepareUpload(file)
+    body = await prepareUpload(file, { forProfile })
   } catch (err) {
     if (err instanceof PictureRefusedError) throw err
     throw new Error('Use a JPG, PNG, WebP or GIF picture.')
   }
   let res
   try {
-    res = await fetch(forProfile ? '/api/feed/images?for=profile' : '/api/feed/images', {
-      method: 'POST',
-      headers: { 'content-type': body.type || 'application/octet-stream' },
-      body,
-    })
+    res =
+      body.size > PART_BYTES
+        ? await sendInParts(body)
+        : await fetch(forProfile ? '/api/feed/images?for=profile' : '/api/feed/images', {
+            method: 'POST',
+            headers: { 'content-type': body.type || 'application/octet-stream' },
+            body,
+          })
   } catch {
     throw new Error('Network hiccup — try that picture again.')
   }

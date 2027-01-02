@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import sharp from 'sharp'
 import { isAnimatedImage } from '@/lib/isAnimatedImage'
 import { prepareUpload } from '@/components/feed/useComposerImages'
@@ -35,12 +35,31 @@ describe('prepareUpload with a moving picture', () => {
     return new File([gif, new Uint8Array(Math.max(0, size - gif.length))], 'a.gif', { type: 'image/gif' })
   }
 
-  it.each([1, 3.5, 3.8, 4])('sends a %s MB GIF untouched, so it keeps moving', async (mb) => {
+  it.each([1, 3.8, 12, 15])('sends a %s MB GIF untouched, so it keeps moving', async (mb) => {
     const file = await gifOf(mb * MB)
     expect(await prepareUpload(file)).toBe(file)
   })
 
-  it('refuses a GIF over 4 MB with a reason, instead of quietly freezing it', async () => {
-    await expect(prepareUpload(await gifOf(4 * MB + 1))).rejects.toThrow('That GIF is too big (4 MB max)')
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('redraws a big one as a still JPEG when it is a profile picture', async () => {
+    vi.stubGlobal('Image', class {
+      naturalWidth = 300
+      naturalHeight = 200
+      set src(_) {
+        queueMicrotask(() => this.onload())
+      }
+    })
+    const ctx = { fillRect() {}, drawImage: vi.fn() }
+    vi.stubGlobal('document', {
+      createElement: () => ({ getContext: () => ctx, toBlob: (done, type) => done(new Blob(['x'], { type })) }),
+    })
+    const sent = await prepareUpload(await gifOf(5 * MB), { forProfile: true })
+    expect(sent.type).toBe('image/jpeg')
+    expect(ctx.drawImage).toHaveBeenCalled()
+  })
+
+  it('refuses a GIF over 15 MB with a reason, instead of quietly freezing it', async () => {
+    await expect(prepareUpload(await gifOf(15 * MB + 1))).rejects.toThrow('That GIF is too big (15 MB max)')
   })
 })

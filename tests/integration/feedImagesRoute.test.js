@@ -225,6 +225,19 @@ describe('POST /api/feed/images', () => {
       expect((await sharp(mocks.uploads[0].bytes).metadata()).pages).toBe(3)
     })
 
+    it('stores a long full-HD one smaller, with every frame', async () => {
+      const gif = await animation(Array.from({ length: 40 }, (_, i) => (i % 2 ? '#202020' : '#e0e0e0')), {
+        width: 1920,
+        height: 1080,
+      })
+      const body = await (await post(gif, 'image/gif')).json()
+      expect(body.ok).toBe(true)
+      expect(body.width).toBeLessThan(1920)
+      expect(body.width / body.height).toBeCloseTo(16 / 9, 1)
+      expect(body.width * body.height * 40).toBeLessThan(51_000_000)
+      expect((await sharp(mocks.uploads[0].bytes).metadata()).pages).toBe(40)
+    })
+
     it('safety-checks every frame, so nothing can hide in a later one', async () => {
       const colours = Array.from({ length: 40 }, (_, i) => (i % 2 ? '#202020' : '#e0e0e0'))
       colours[30] = '#ff00ff'
@@ -264,9 +277,9 @@ describe('POST /api/feed/images', () => {
         Array.from({ length: 301 }, (_, i) => (i % 2 ? '#202020' : '#e0e0e0')),
         { width: 8, height: 8 },
       )
-      const huge = await animation(RGB, { format: 'webp' })
-      huge.writeUIntLE(4_499, 24, 3) // three 4,500 × 4,500 frames: 61 million pixels
-      huge.writeUIntLE(4_499, 27, 3)
+      const huge = await animation(Array.from({ length: 45 }, (_, i) => RGB[i % 3]), { format: 'webp' })
+      huge.writeUIntLE(2_999, 24, 3) // 45 frames of 3,000 × 3,000: 405 million pixels
+      huge.writeUIntLE(2_999, 27, 3)
       for (const gif of [long, huge]) {
         const res = await post(gif, 'image/gif')
         expect(res.status).toBe(413)

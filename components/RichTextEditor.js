@@ -307,11 +307,12 @@ export default function RichTextEditor({
 
   return (
     <div className={className}>
+      {/* No overflow-hidden here: it would cut off the emoji picker. */}
       <div
-        className={`rich-text-editor flex h-80 flex-col overflow-hidden rounded-lg border border-[#e3dfd2] bg-[#fdfcf8] md:h-[480px] dark:border-zinc-600 dark:bg-zinc-950`}
+        className={`rich-text-editor flex h-80 flex-col rounded-lg border border-[#e3dfd2] bg-[#fdfcf8] md:h-[480px] dark:border-zinc-600 dark:bg-zinc-950`}
       >
         <div
-          className="z-10 flex flex-wrap items-center gap-1 border-b border-[#e3dfd2] bg-[#fdfcf8] px-2 py-1.5 dark:border-zinc-700 dark:bg-zinc-900"
+          className="z-20 flex flex-wrap items-center gap-1 rounded-t-[7px] border-b border-[#e3dfd2] bg-[#fdfcf8] px-2 py-1.5 dark:border-zinc-700 dark:bg-zinc-900"
           role="toolbar"
           aria-label="Formatting"
         >
