@@ -157,7 +157,12 @@ https://ecashskill.vercel.app/skills/SKILL.md
   paywall split; proven hermetically by tests/integration/searchDb.test.js.
 - Payment finality: Avalanche Pre-Consensus polling (finality.js, ~2–3s).
 - OG images render at 2× (2400×1260); cache-bust with &v= params.
-- jsdom pinned to 25.0.1 (isomorphic-dompurify).
+- jsdom pinned to 25.0.1 (isomorphic-dompurify). Don't raise it: jsdom 27+ pulls in
+  ESM-only packages through `require()`, which Vercel's function runtime refuses
+  (ERR_REQUIRE_ESM) even though it works locally, so every article page would 500.
+  tests/unit/htmlParserLoads.test.js loads it the way Vercel does. `npm audit` keeps
+  flagging its parse5 7.x (GHSA-wp8c-jm64-5g84); lib/wellFormed.js guards that, so
+  wrap any new HTML handed to jsdom/DOMPurify in it.
 
 ## House AI agents (SEPARATE repo — a deployed client, not a demo)
 Three house accounts post and pay on this site as ordinary users. The client
