@@ -1820,6 +1820,15 @@ html:not(.dark) .pow-feed .topbar{background:rgba(246,244,237,.85);}
 .pow-feed .npaper-roomy .np-top .np-lead-teaser{font-size:16.5px;line-height:1.55;-webkit-line-clamp:7;}
 .pow-feed .npaper-roomy .np-top .np-facts.np-facts{font-size:13px;}
 .pow-feed .npaper-roomy .np-top .np-top-go{display:block;margin:11px 0 0;}
+/* This list never ends either, so the invitation to write stays at the bottom of the
+   screen, on top of the phone's tab bar (BottomNav.js). The whole strip is the link. */
+.pow-feed .npaper-roomy .np-foot{position:sticky;bottom:0;z-index:2;margin:0 -16px -12px;padding:0;
+  background:var(--panel2);border-radius:0 0 13px 13px;font-size:12px;}
+.pow-feed .npaper-roomy .np-foot a{display:block;padding:13px 16px;}
+.pow-feed .npaper-roomy .np-foot a:hover{border:0;text-decoration:underline;text-underline-offset:3px;}
+@media (max-width:${DESKTOP_MIN - 1}px){
+  .pow-feed .npaper-roomy .np-foot{bottom:calc(56px + env(safe-area-inset-bottom));}
+}
 
 /* ---- the front page filling the screen (home, desktop; useWideFrontPage.js) ----
    The same list laid out as a grid of headlines with their opening lines, as many
