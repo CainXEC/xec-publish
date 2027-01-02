@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
 import PublishPaywallModal from '@/components/dashboard/PublishPaywallModal'
+import TopicSelect from '@/components/TopicSelect'
 import ArticleAudioField from '@/components/dashboard/ArticleAudioField'
 import WriteReaderPreview from '@/components/dashboard/WriteReaderPreview'
 import WriteContextRail from '@/components/dashboard/WriteContextRail'
@@ -20,6 +21,7 @@ import {
   POST_TITLE_MAX,
 } from '@/lib/postFieldLimits'
 import { postBodyHasMeaningfulText } from '@/lib/postBodyHasMeaningfulText'
+import { isTopic } from '@/lib/topics'
 
 const RichTextEditor = dynamic(() => import('@/components/RichTextEditor'), {
   ssr: false,
@@ -73,6 +75,7 @@ export default function NewPostForm({
       ? String(existingPost.price_xec)
       : '100',
   )
+  const [topic, setTopic] = useState(existingPost?.topic ?? '')
   const [published, setPublished] = useState(() =>
     Boolean(existingPost?.published),
   )
@@ -116,6 +119,7 @@ export default function NewPostForm({
         slug,
         body,
         priceXec,
+        topic,
       })
       if (result?.unauthorized) {
         router.replace('/login')
@@ -126,7 +130,7 @@ export default function NewPostForm({
       }
       return result
     },
-    [body, isEditMode, priceXec, published, router, slug, title],
+    [body, isEditMode, priceXec, published, router, slug, title, topic],
   )
 
   // Leave the editor with a HARD navigation, not router.push: awaiting the
@@ -216,7 +220,7 @@ export default function NewPostForm({
         clearTimeout(autosaveTimerRef.current)
       }
     }
-  }, [title, slug, body, priceXec, persistDraft, submitting])
+  }, [title, slug, body, priceXec, topic, persistDraft, submitting])
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -234,6 +238,12 @@ export default function NewPostForm({
       // appearing to point at the banner) never fires.
       if (!title.trim()) {
         setSubmitError('Title is required')
+        return
+      }
+
+      // A draft can wait; going live needs one (so readers can find it).
+      if (published && !isTopic(topic)) {
+        setSubmitError('Choose a topic before publishing')
         return
       }
 
@@ -446,6 +456,23 @@ export default function NewPostForm({
             />
 
             <div className="pf-field">
+              <label htmlFor="topic" className="pf-label">
+                Topic
+              </label>
+              <TopicSelect
+                id="topic"
+                name="topic"
+                value={topic}
+                onChange={setTopic}
+                aria-describedby="topic-hint"
+                className="pf-input pf-select"
+              />
+              <p id="topic-hint" className="pf-hint">
+                Where readers find it on the front page. You can change it later.
+              </p>
+            </div>
+
+            <div className="pf-field">
               <label htmlFor="price_xec" className="pf-label">
                 Price in XEC
               </label>
@@ -542,6 +569,8 @@ const FORM_CSS = `
 .pow-feed .pf-input.err{border-color:var(--no);}
 .pow-feed .pf-input.err:focus{box-shadow:0 0 14px rgba(255,92,108,.2);}
 .pow-feed .pf-input.narrow{max-width:220px;}
+.pow-feed .pf-select{display:block;max-width:320px;cursor:pointer;}
+.pow-feed .pf-select option{background:var(--panel);color:var(--text);}
 .pow-feed .pf-count{margin-top:6px;text-align:right;font-size:11px;font-variant-numeric:tabular-nums;}
 .pow-feed .pf-hint{margin:8px 0 0;font-size:12px;color:var(--dim);}
 .pow-feed .pf-error{margin:8px 0 0;font-size:13px;color:var(--no);}

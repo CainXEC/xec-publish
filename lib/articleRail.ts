@@ -19,6 +19,7 @@ import { fetchAllUnlockCountRows } from "@/lib/supabaseUnlockCounts";
 import { articleViews, publicViewCounts } from "@/lib/viewCounts";
 import { getAuthedAccount } from "@/lib/authHelpers";
 import { blockedAccountIds } from "@/lib/feedBlocks";
+import { cleanTopics } from "@/lib/topics";
 import { rankRail, type RailEntry, type RailRange } from "@/lib/articleRailPaging";
 
 // Deleting or publishing an article calls revalidateTag(ARTICLES_RAIL_CACHE_TAG)
@@ -60,6 +61,8 @@ export type RailStory = {
   readMinutes: number | null;
   // True when there are no free opening lines because the paywall comes first.
   locked: boolean;
+  // lib/topics id; null = none chosen yet.
+  topic: string | null;
   at: string;
   author: string;
   // The author's ACCOUNT id (accounts.id), resolved from posts.author_id via the
@@ -91,11 +94,12 @@ const publishedAt = (p: { published_at: string | null; created_at: string | null
 async function loadRanking(range: RailRange): Promise<RailEntry[]> {
   type IndexRow = {
     id: string; author_id: string | null; published_at: string | null; created_at: string | null;
+    topic: string | null;
   };
   const rows: IndexRow[] = [];
   for (let from = 0; ; from += SELECT_MAX) {
     const { data, error } = await supabase
-      .from("posts").select("id, author_id, published_at, created_at").eq("published", true)
+      .from("posts").select("id, author_id, published_at, created_at, topic").eq("published", true)
       .not("slug", "is", null).neq("slug", "")
       .not("title", "is", null).neq("title", "")
       .order("id").range(from, from + SELECT_MAX - 1);
@@ -117,6 +121,7 @@ async function loadRanking(range: RailRange): Promise<RailEntry[]> {
       at: Date.parse(publishedAt(r)) || 0,
       count: count.get(r.id) ?? 0,
       by: r.author_id,
+      topic: r.topic,
     })),
     range,
   );
@@ -128,7 +133,7 @@ async function loadStories(entries: RailEntry[], range: RailRange): Promise<Rail
     id: string; title: string; slug: string; teaser: string | null;
     price_xec: number | null; reading_time_minutes: number | null;
     published_at: string | null; created_at: string | null; author_id: string | null;
-    legacy: boolean | null;
+    legacy: boolean | null; topic: string | null;
   };
   const ids = entries.map((e) => e.id);
   if (ids.length === 0) return [];
@@ -136,7 +141,7 @@ async function loadStories(entries: RailEntry[], range: RailRange): Promise<Rail
   const [postRes, unlockRes, commentRes, views] = await Promise.all([
     supabase
       .from("posts")
-      .select("id, title, slug, teaser, price_xec, reading_time_minutes, published_at, created_at, author_id, legacy")
+      .select("id, title, slug, teaser, price_xec, reading_time_minutes, published_at, created_at, author_id, legacy, topic")
       .eq("published", true).in("id", ids),
     // 'latest' isn't ranked by unlocks but still shows them (all-time); the other
     // lenses already have the count they were ranked on.
@@ -195,6 +200,7 @@ async function loadStories(entries: RailEntry[], range: RailRange): Promise<Rail
       priceXec: p.price_xec,
       readMinutes: p.reading_time_minutes,
       locked: locked.has(p.id),
+      topic: p.topic,
       at: publishedAt(p),
       author: (p.author_id ? byline.get(p.author_id) : null) ?? "an author",
       authorAccountId: (p.author_id ? accountByAuthor.get(p.author_id) : null) ?? null,
@@ -205,8 +211,8 @@ async function loadStories(entries: RailEntry[], range: RailRange): Promise<Rail
   });
 }
 
-export const cachedRanking = unstable_cache(loadRanking, ["articles-rail-ranking-by-author"], CACHE);
-export const cachedStories = unstable_cache(loadStories, ["articles-rail-stories"], CACHE);
+export const cachedRanking = unstable_cache(loadRanking, ["articles-rail-ranking-by-topic"], CACHE);
+export const cachedStories = unstable_cache(loadStories, ["articles-rail-stories-by-topic"], CACHE);
 
 // The article an admin picked for the big spot above "Latest" (/admin/top-story), or
 // null. The page is complete without one, so a failed read (or sql/top_story.sql not
@@ -219,7 +225,17 @@ async function loadTopStory(): Promise<RailStory | null> {
   return story ?? null;
 }
 
-export const cachedTopStory = unstable_cache(loadTopStory, ["articles-top-story"], CACHE);
+export const cachedTopStory = unstable_cache(loadTopStory, ["articles-top-story-by-topic"], CACHE);
+
+/** The signed-in reader's account id, or null. Never throws: nothing on the front
+ *  page needs to know who's reading. */
+export async function viewerAccountId(): Promise<string | null> {
+  try {
+    return (await getAuthedAccount())?.accountId ?? null;
+  } catch {
+    return null;
+  }
+}
 
 /** Drop stories by anyone the viewer has blocked (either direction).
  *
@@ -228,14 +244,23 @@ export const cachedTopStory = unstable_cache(loadTopStory, ["articles-top-story"
  *  this cheap filter is per-request, so blocked writers never reach the browser.
  *  Logged-out visitors have no blocks and skip it; any read failure falls back to
  *  the public list. */
-export async function withoutBlocked(stories: RailStory[]): Promise<RailStory[]> {
+export async function withoutBlocked(stories: RailStory[], accountId: string | null): Promise<RailStory[]> {
+  if (!accountId || stories.length === 0) return stories;
   try {
-    const acct = await getAuthedAccount();
-    if (!acct?.accountId) return stories;
-    const blocked = await blockedAccountIds(supabase, acct.accountId);
+    const blocked = await blockedAccountIds(supabase, accountId);
     if (blocked.size === 0) return stories;
     return stories.filter((s) => !(s.authorAccountId && blocked.has(s.authorAccountId)));
   } catch {
     return stories;
   }
+}
+
+/** The topics this reader picked (accounts.favorite_topics), or null if they never
+ *  have, aren't signed in, or it couldn't be read. */
+export async function savedTopics(accountId: string | null): Promise<string[] | null> {
+  if (!accountId) return null;
+  const { data, error } = await supabase
+    .from("accounts").select("favorite_topics").eq("id", accountId).maybeSingle();
+  if (error) console.error("[favorite-topics]", error.message);
+  return data?.favorite_topics ? cleanTopics(data.favorite_topics) : null;
 }

@@ -150,6 +150,11 @@ https://ecashskill.vercel.app/skills/SKILL.md
   and Cashtab/e.cash lookalikes are refused. Never auto-redirect from /out.
 - Paywall: locked content must NEVER reach the client
   (splitPostBodyAtPaywall / verifyPostReaderEntitlement on the server).
+- Front page topics: posts.topic (one id from lib/topics.js, NULL = none) and
+  accounts.favorite_topics (sql/article_topics.sql). "For you" = the newest 10 on the
+  reader's topics, then everything else; nothing is ever hidden by it. A topic is
+  required in the write UI only, NEVER on the server: the house agents don't send one,
+  and a failed publish after payment is worse than a missing topic.
 - Search (sql/search.sql): posts.search_tsv is a GENERATED column that splits
   body at the paywall marker IN THE SCHEMA (post_public_search_text) — locked
   text is physically never indexed, so search can't become a paywall oracle.

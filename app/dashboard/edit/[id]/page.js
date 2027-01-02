@@ -47,7 +47,7 @@ export default async function EditPostPage({ params }) {
   const { data: post, error: postError } = await supabase
     .from('posts')
     .select(
-      'id, title, slug, teaser, body, price_xec, published, published_at, author_id, publish_paid',
+      'id, title, slug, teaser, body, price_xec, published, published_at, author_id, publish_paid, topic',
     )
     .eq('id', postId)
     .eq('author_id', acct.authorId)

@@ -11,6 +11,7 @@
 //        resurfaces regardless of age. #1 is the hero.
 //    Latest                           → newest published first, plain
 //        chronology, no read filter.
+//  Under it, TopicBar narrows that to a topic, or puts the reader's own topics first.
 //  The feed is social time; this rail is editorial time. Newspaper-ness comes from
 //  STRUCTURE (masthead, dateline folio, a hero lead, hairline entries) — serif
 //  headlines (serif = writing, mono = machinery, neon = money).
@@ -20,15 +21,17 @@
 //  live dot. With no stories the rail becomes a house ad.
 // =============================================================================
 
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { WIDE_RAIL_MIN } from '@/components/feed/feedTheme'
+import TopicBar from '@/components/feed/TopicBar'
 import { useArticleRail } from '@/components/feed/useArticleRail'
 import { DESKTOP_MIN } from '@/lib/liveRail'
 import { useLiveRailOpen } from '@/lib/useLiveRailOpen'
 import { articlePreview } from '@/lib/articlePreview'
 import { formatReadingTimeLabel } from '@/lib/getReadingTime'
 import { articleRouteFor } from '@/lib/searchResults'
+import { topicLabel } from '@/lib/topics'
 import { getAllArticleIntents, ARTICLE_INTENTS_EVENT } from '@/lib/translateStore'
 import CopyLinkButton from '@/components/feed/CopyLinkButton'
 import { FRONT_PAGE_PATH } from '@/lib/frontPageLink'
@@ -133,6 +136,12 @@ function Byline({ story, unlocksWhen, className = '' }) {
   )
 }
 
+// The story's topic, where the list mixes them.
+function Topic({ story, className = '' }) {
+  const label = topicLabel(story.topic)
+  return label ? <span className={`np-topic ${className}`}>{label}</span> : null
+}
+
 // Stands in for the opening lines of a story that has none to show, so its box
 // isn't blank: how long it is and what it costs.
 function storyFacts(story) {
@@ -145,7 +154,7 @@ function storyFacts(story) {
 // the big spot (`np-top`), set large on the full page and the Paper tab and small in
 // the side column. `rank` is null for the top story above "Latest", which isn't part
 // of the numbered list.
-function Lead({ story, rank = null, label = '', now, onOpen, unlocksWhen }) {
+function Lead({ story, rank = null, label = '', now, onOpen, unlocksWhen, showTopic }) {
   const href = articleRouteFor(story.slug, story.legacy)
   const open = onOpen ? (e) => onOpen(e, story.slug) : undefined
   const preview = articlePreview(story.teaser)
@@ -163,6 +172,7 @@ function Lead({ story, rank = null, label = '', now, onOpen, unlocksWhen }) {
           {rank ? <span className="np-lead-n">{rank}</span> : null}
           <span className="np-serif np-lead-h">{story.title}</span>
         </span>
+        {showTopic ? <Topic story={story} className="np-lead-by" /> : null}
         <Byline story={story} unlocksWhen={unlocksWhen} className="np-lead-by" />
       </Link>
       {preview || storyFacts(story) ? (
@@ -190,7 +200,7 @@ function Lead({ story, rank = null, label = '', now, onOpen, unlocksWhen }) {
 // BELOW the headline instead of competing for room beside it, then the story's
 // opening lines. CSS shows that preview only where the paper is wide enough for
 // it (see .np-rank-teaser).
-function StoryRow({ story, rank, now, onOpen, unlocksWhen }) {
+function StoryRow({ story, rank, now, onOpen, unlocksWhen, showTopic }) {
   const href = articleRouteFor(story.slug, story.legacy)
   const open = onOpen ? (e) => onOpen(e, story.slug) : undefined
   const preview = articlePreview(story.teaser)
@@ -206,6 +216,7 @@ function StoryRow({ story, rank, now, onOpen, unlocksWhen }) {
       <span className={`np-rank-n${rank > 99 ? ' np-rank-long' : ''}`}>{rank}</span>
       <span className="np-rank-body">
         <span className="np-serif np-rank-h">{story.title}</span>
+        {showTopic ? <Topic story={story} /> : null}
         <Byline story={story} unlocksWhen={unlocksWhen} />
         <span className={`np-rank-teaser${preview ? '' : ' np-facts'}`}>{preview ?? storyFacts(story)}</span>
       </span>
@@ -251,8 +262,10 @@ export default function ArticleRail({
   // breakpoint, the compact reflow in the gap band below it.
   const [active, setActive] = useState(false)
   const liveRailOpen = useLiveRailOpen()
-  const { stories: loaded, lead: leadRaw, range, changeRange, hasMore, more, loadMore, rootRef, moreRef } =
-    useArticleRail({ active, compact: variant === 'top', defaultRange: DEFAULT_RANGE })
+  const {
+    stories: loaded, lead: leadRaw, range, changeRange, topic, changeTopic, favorites,
+    hasMore, more, loadMore, rootRef, moreRef,
+  } = useArticleRail({ active, compact: variant === 'top', defaultRange: DEFAULT_RANGE })
   // Filling the screen, it has the whole desktop width to itself.
   const railMin = expanded ? DESKTOP_MIN : closedMinWidth != null && !liveRailOpen ? closedMinWidth : minWidth
 
@@ -305,6 +318,7 @@ export default function ArticleRail({
   // The numbered list. The top story above "Latest" isn't repeated in it.
   const stories = (loaded ?? []).map(withTitle).filter((s) => !lead || lead.ranked || s.id !== lead.story.id)
   const unlocksWhen = RANGE_BY_KEY[range]?.unlocksWhen ?? ''
+  const topicName = topicLabel(topic) // null on "All" and "For you"
 
   const Filter = (
     <select className="np-filter" value={range} onChange={(e) => changeRange(e.target.value)} aria-label="Front page filter">
@@ -315,6 +329,8 @@ export default function ArticleRail({
       ))}
     </select>
   )
+
+  const Topics = <TopicBar topic={topic} favorites={favorites} onPick={changeTopic} />
 
   // The end of the list: loads itself as it comes into view. It's a real button,
   // so it still works if that doesn't fire, or to retry after a failed load.
@@ -339,6 +355,7 @@ export default function ArticleRail({
       now={isNow(lead.story)}
       onOpen={onOpen}
       unlocksWhen={unlocksWhen}
+      showTopic={!topicName}
     />
   ) : null
 
@@ -350,35 +367,34 @@ export default function ArticleRail({
     const from = lead && !lead.ranked ? 1 : 2
     const visibleRest = compact ? rest.slice(0, 5) : rest
     const hiddenRest = compact ? rest.slice(5) : []
+    // "For you": where the reader's own topics end.
+    const others = stories.some((s) => s.featured) ? rest.find((s) => !s.featured)?.id : null
+    const row = (s, i) => (
+      <Fragment key={s.id}>
+        {s.id === others ? <div className="np-sec np-others">Everything else</div> : null}
+        <StoryRow
+          story={s}
+          rank={i + from}
+          now={isNow(s)}
+          onOpen={onOpen}
+          unlocksWhen={unlocksWhen}
+          showTopic={!topicName}
+        />
+      </Fragment>
+    )
     return (
       <>
-        {first ? <Lead story={first} rank={1} now={isNow(first)} onOpen={onOpen} unlocksWhen={unlocksWhen} /> : null}
-        {visibleRest.map((s, i) => (
-          <StoryRow
-            key={s.id}
-            story={s}
-            rank={i + from}
-            now={isNow(s)}
-            onOpen={onOpen}
-            unlocksWhen={unlocksWhen}
-          />
-        ))}
+        {first ? (
+          <Lead story={first} rank={1} now={isNow(first)} onOpen={onOpen} unlocksWhen={unlocksWhen} showTopic={!topicName} />
+        ) : null}
+        {visibleRest.map(row)}
         {hiddenRest.length > 0 ? (
           <details className="np-more">
             <summary className="np-sec np-more-sum">
               More stories <span className="np-more-n">(+{hiddenRest.length})</span>
             </summary>
             <div className="np-more-body">
-              {hiddenRest.map((s, i) => (
-                <StoryRow
-                  key={s.id}
-                  story={s}
-                  rank={i + from + visibleRest.length}
-                  now={isNow(s)}
-                  onOpen={onOpen}
-                  unlocksWhen={unlocksWhen}
-                />
-              ))}
+              {hiddenRest.map((s, i) => row(s, i + visibleRest.length))}
               {LoadMore}
             </div>
           </details>
@@ -390,8 +406,8 @@ export default function ArticleRail({
   }
 
   const emptyNote = range === 'latest'
-    ? 'No stories yet.'
-    : 'Nothing unlocked in this window yet — try “all time” or “Latest”.'
+    ? `No stories${topicName ? ` in ${topicName}` : ''} yet.`
+    : `Nothing ${topicName ? `in ${topicName} ` : ''}unlocked in this window yet. Try “all time” or “Latest”.`
 
   const note = loaded === null ? 'Setting the type…' : stories.length === 0 && !lead ? emptyNote : null
   const list = note ? <p className="np-empty">{note}</p> : renderList({ compact: variant === 'top' })
@@ -406,6 +422,7 @@ export default function ArticleRail({
           {expandButton}
         </div>
         <div className="np-filterbar">{Filter}</div>
+        {Topics}
         {note ? null : Top}
         {list}
         <div className="np-foot">
@@ -428,11 +445,13 @@ export default function ArticleRail({
           {roomy ? null : <div className="np-filterbar">{Filter}</div>}
           {expandButton}
         </div>
+        {roomy ? null : Topics}
       </div>
       {roomy ? (
         <>
           {Top}
           <div className="np-filterbar">{Filter}</div>
+          {Topics}
         </>
       ) : null}
       <div className="np-list">

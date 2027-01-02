@@ -31,6 +31,7 @@ import { actorLabel, timeAgo } from '@/lib/notifFormat'
 import { profileHrefForIdentity } from '@/lib/contentLinks'
 import ArticleProse from '@/components/ArticleProse'
 import ArticleAudioPlayer from '@/components/ArticleAudioPlayer'
+import TopicFixer from '@/components/admin/TopicFixer'
 import TopStoryButton from '@/components/admin/TopStoryButton'
 import Avatar from '@/components/Avatar'
 import MoreStories from '@/components/MoreStories'
@@ -1033,6 +1034,7 @@ export default function PostPageClient({
               ) : null}
             </div>
             <div className="artbar-group">
+              {me?.isAdmin ? <TopicFixer postId={post.id} className="metaitem" /> : null}
               {me?.isAdmin ? <TopStoryButton slug={slug} className="metaitem" /> : null}
               <button type="button" onClick={handleSharePow} className="metaitem">
                 Share to feed

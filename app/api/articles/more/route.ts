@@ -7,7 +7,7 @@
 // =============================================================================
 
 import { NextResponse } from "next/server";
-import { cachedRanking, cachedStories, withoutBlocked } from "@/lib/articleRail";
+import { cachedRanking, cachedStories, viewerAccountId, withoutBlocked } from "@/lib/articleRail";
 import {
   MORE_FROM_OTHERS,
   MORE_FROM_OTHERS_ALONE,
@@ -28,9 +28,11 @@ export async function GET(request: Request) {
   try {
     const [newest, unlocked] = await Promise.all([cachedRanking("latest"), cachedRanking("all")]);
     const pick = pickMoreStories(postId, newest, unlocked);
-    const rows = await withoutBlocked(
-      await cachedStories([...pick.author, ...pick.others], "latest"),
-    );
+    const [picked, viewer] = await Promise.all([
+      cachedStories([...pick.author, ...pick.others], "latest"),
+      viewerAccountId(),
+    ]);
+    const rows = await withoutBlocked(picked, viewer);
 
     const row = ({ id, title, slug, legacy, readMinutes, author, count }: (typeof rows)[number]) =>
       ({ id, title, slug, legacy, readMinutes, author, count });

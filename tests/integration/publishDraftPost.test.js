@@ -124,6 +124,14 @@ describe('publishDraftPost publish-fee gate', () => {
     expect(warmOgImageForPost).toHaveBeenCalledWith('post-1')
   })
 
+  it('publishes with the topic chosen on the preview page, and ignores a made-up one', async () => {
+    const { publishDraftPost } = await import('@/app/dashboard/preview/[id]/actions')
+    await redirectTargetOf(publishDraftPost(makeFormData({ postId: 'post-1', topic: 'life' })))
+    expect(db.state.lastUpdatePayload.topic).toBe('life')
+    await redirectTargetOf(publishDraftPost(makeFormData({ postId: 'post-1', topic: 'nonsense' })))
+    expect('topic' in db.state.lastUpdatePayload).toBe(false)
+  })
+
   it('published_at is stamped only once — an existing stamp is never overwritten', async () => {
     db.state.existingRow.published_at = '2026-01-01T00:00:00.000Z'
     const { publishDraftPost } = await import('@/app/dashboard/preview/[id]/actions')

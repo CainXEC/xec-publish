@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseRailCursor, railPage, rankRail, RAIL_PAGE_SIZE } from '@/lib/articleRailPaging'
+import { FEATURED, forYouPage, parseRailCursor, railPage, rankRail, RAIL_PAGE_SIZE } from '@/lib/articleRailPaging'
 
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const entry = (n, { at = n * 1000, count = 0 } = {}) => ({ id: id(n), at, count })
@@ -65,6 +65,46 @@ describe('front page paging', () => {
   it('rejects anything that is not a cursor', () => {
     for (const bad of [null, '', 'x', '1_2', '1_2_3', `-1_2_${id(1)}`, `1_2_${id(1)}'`, `1_2_${id(1)}_4`]) {
       expect(parseRailCursor(bad)).toBeNull()
+    }
+  })
+})
+
+describe('For you', () => {
+  // 90 stories, newest first; every third one is a story, the rest eCash.
+  const ranked = rankRail(
+    Array.from({ length: 90 }, (_, n) => ({ ...entry(n), topic: n % 3 === 0 ? 'stories' : 'ecash' })),
+    'latest',
+  )
+  const readForYou = (topics) => {
+    const pages = []
+    let cursor = null
+    do {
+      const page = forYouPage(ranked, 'latest', parseRailCursor(cursor), topics)
+      pages.push(page)
+      cursor = page.nextCursor
+    } while (cursor && pages.length < 100)
+    return pages
+  }
+
+  it('leads with the newest few on the reader’s topics, then everything else in order', () => {
+    const [first] = readForYou(['stories'])
+    const lead = first.entries.slice(0, FEATURED)
+    expect(lead.every((e) => e.topic === 'stories' && first.featured.has(e.id))).toBe(true)
+    expect(ids(lead)).toEqual(ids(ranked.filter((e) => e.topic === 'stories').slice(0, FEATURED)))
+    expect(first.entries).toHaveLength(RAIL_PAGE_SIZE)
+    // The newest story of all isn't on their topic, and is still on page one.
+    expect(first.entries[FEATURED].id).toBe(ranked[0].id)
+  })
+
+  it('shows every story exactly once, hiding nothing', () => {
+    const shown = readForYou(['stories']).flatMap((p) => ids(p.entries))
+    expect(shown).toHaveLength(ranked.length)
+    expect([...shown].sort()).toEqual(ids(ranked).sort())
+  })
+
+  it('is the ordinary front page when nothing matches or nothing is picked', () => {
+    for (const topics of [[], ['culture']]) {
+      expect(readForYou(topics).flatMap((p) => ids(p.entries))).toEqual(ids(ranked))
     }
   })
 })

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { clearTopStory, isTopStory, setTopStory } from '@/app/admin/top-story/actions'
-import { TOP_STORY_CHANGED } from '@/lib/articleRailMemory'
+import { RAIL_CHANGED } from '@/lib/articleRailMemory'
 
 /** Beside an article's share buttons, for admins: puts the article in the front
  *  page's big spot, or takes it out. */
@@ -34,7 +34,7 @@ export default function TopStoryButton({ slug, className }) {
         setProblem(res.error)
       } else {
         setOn(!on)
-        window.dispatchEvent(new Event(TOP_STORY_CHANGED))
+        window.dispatchEvent(new Event(RAIL_CHANGED))
       }
     } catch {
       setProblem('Couldn’t save')

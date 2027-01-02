@@ -7,6 +7,7 @@ import { adminDb } from '@/lib/db'
 import { getAuthedAccount } from '@/lib/authHelpers'
 import { unpaidArticleImages } from '@/lib/articleImages'
 import { unpaidAudio } from '@/lib/articleAudio'
+import { isTopic } from '@/lib/topics'
 
 export async function publishDraftPost(formData) {
   const rawId = formData.get('postId')
@@ -55,6 +56,8 @@ export async function publishDraftPost(formData) {
   if (!existing.published_at) {
     payload.published_at = new Date().toISOString()
   }
+  const topic = formData.get('topic')
+  if (isTopic(topic)) payload.topic = topic
 
   const { data, error } = await supabase
     .from('posts')

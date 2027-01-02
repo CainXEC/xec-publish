@@ -42,7 +42,7 @@ export default async function DraftPreviewPage({ params, searchParams }) {
   const { data: post, error } = await supabase
     .from('posts')
     .select(
-      'id, title, slug, teaser, body, paid_images, price_xec, created_at, author_id, published, publish_paid, authors(username)',
+      'id, title, slug, teaser, body, paid_images, price_xec, created_at, author_id, published, publish_paid, topic, authors(username)',
     )
     .eq('id', id)
     .eq('author_id', acct.authorId)
@@ -99,6 +99,7 @@ export default async function DraftPreviewPage({ params, searchParams }) {
         <PreviewPublishControls
           postId={post.id}
           publishPaid={!feeDue}
+          topic={post.topic}
         />
       </div>
 
@@ -174,6 +175,11 @@ const PREVIEW_CSS = `
   border-radius:12px;padding:12px 16px;}
 .pow-article .previewbar-label{display:inline-flex;align-items:center;gap:8px;font-size:12px;letter-spacing:.14em;
   text-transform:uppercase;color:#f0c04b;}
+.pow-article .preview-publish{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px 14px;}
+.pow-article .preview-topic{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dim);}
+.pow-article .preview-topic select{min-height:40px;padding:7px 10px;border:1px solid var(--line);border-radius:9px;
+  background:var(--panel);color:var(--text);font:inherit;font-size:13px;cursor:pointer;}
+.pow-article .preview-topic-missing{flex-basis:100%;margin:0;text-align:right;font-size:13px;color:var(--text);}
 .pow-article .publishbtn{background:transparent;color:var(--neon);border:1px solid var(--neon);border-radius:9px;
   padding:9px 18px;font:inherit;font-size:13px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;cursor:pointer;
   box-shadow:0 0 16px rgba(0,255,156,.14),inset 0 0 12px rgba(0,255,156,.05);

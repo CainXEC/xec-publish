@@ -13,13 +13,17 @@
 
 import { useRef, useState } from 'react'
 import PublishPaywallModal from '@/components/dashboard/PublishPaywallModal'
+import TopicSelect from '@/components/TopicSelect'
 import { publishDraftPost } from '@/app/dashboard/preview/[id]/actions'
 import { forgetRail } from '@/lib/articleRailMemory'
+import { isTopic } from '@/lib/topics'
 
-export default function PreviewPublishControls({ postId, publishPaid }) {
+export default function PreviewPublishControls({ postId, publishPaid, topic: savedTopic = null }) {
+  const [topic, setTopic] = useState(savedTopic ?? '')
+  const [topicMissing, setTopicMissing] = useState(false)
   const [showModal, setShowModal] = useState(false)
   const [publishing, setPublishing] = useState(false)
-  // A tiny native form carrying just the postId. Submitting it invokes the
+  // A tiny native form carrying the postId and topic. Submitting it invokes the
   // publishDraftPost server action, which publishes and redirects to the article
   // — so both the already-paid path and the just-paid path share one exit.
   const formRef = useRef(null)
@@ -32,6 +36,10 @@ export default function PreviewPublishControls({ postId, publishPaid }) {
 
   const onPublishClick = () => {
     if (publishing) return
+    if (!isTopic(topic)) {
+      setTopicMissing(true)
+      return
+    }
     // Already paid (e.g. a payment that landed but never finished publishing):
     // publish straight away. Otherwise collect the one-time fee first.
     if (publishPaid) submitPublish()
@@ -42,6 +50,17 @@ export default function PreviewPublishControls({ postId, publishPaid }) {
     <div className="preview-publish">
       <form ref={formRef} action={publishDraftPost}>
         <input type="hidden" name="postId" value={postId} />
+        <label className="preview-topic">
+          Topic
+          <TopicSelect
+            name="topic"
+            value={topic}
+            onChange={(t) => {
+              setTopic(t)
+              setTopicMissing(false)
+            }}
+          />
+        </label>
       </form>
       <button
         type="button"
@@ -51,6 +70,12 @@ export default function PreviewPublishControls({ postId, publishPaid }) {
       >
         {publishing ? 'Publishing…' : publishPaid ? 'Publish' : 'Pay & publish'}
       </button>
+
+      {topicMissing ? (
+        <p className="preview-topic-missing" role="alert">
+          Choose a topic first.
+        </p>
+      ) : null}
 
       <PublishPaywallModal
         isOpen={showModal}

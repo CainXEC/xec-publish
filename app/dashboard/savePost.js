@@ -21,7 +21,7 @@ import { ARTICLES_RAIL_CACHE_TAG } from '@/lib/articleRail'
  *   nextPublished?: boolean,   // explicit publish action — triggers the payment gate
  *   isEditMode?: boolean,
  *   published?: boolean,       // current checkbox state (preserved on edit autosave)
- *   title?: string, slug?: string, body?: string, priceXec?: string | number,
+ *   title?: string, slug?: string, body?: string, priceXec?: string | number, topic?: string,
  * }} input
  * @returns {Promise<{ ok: true, id: string | null, finalSlug: string }
  *   | { ok: false, unauthorized?: boolean, needsPayment?: boolean, id?: string, finalSlug?: string, error: string }>}

@@ -1662,6 +1662,38 @@ html:not(.dark) .pow-feed .topbar{background:rgba(246,244,237,.85);}
 @media (max-width:420px){
   .pow-feed .np-filter{font-size:11px;letter-spacing:.11em;padding-right:24px;}
 }
+/* ---- topics (TopicBar.js): under the filter, in every shape of the front page ---- */
+.pow-feed .np-topics{padding:10px 0;border-bottom:1px solid var(--line);font-size:11px;}
+.pow-feed .np-chips{display:flex;flex-wrap:wrap;gap:6px;}
+.pow-feed .np-chip{flex:none;border:1px solid var(--line);border-radius:999px;background:none;color:var(--soft);
+  font:inherit;line-height:1;padding:6px 9px;white-space:nowrap;cursor:pointer;transition:border-color .15s,color .15s;}
+.pow-feed .np-chip:hover,.pow-feed .np-chip:focus-visible{border-color:var(--neon);color:var(--neon);}
+.pow-feed .np-chip[aria-pressed="true"]{border-color:var(--neon);color:var(--neon);font-weight:700;
+  background:color-mix(in srgb,var(--neon) 12%,transparent);}
+.pow-feed .np-yours{display:flex;align-items:baseline;gap:10px;margin:9px 0 0;color:var(--dim);line-height:1.5;}
+.pow-feed .np-yours span{min-width:0;}
+.pow-feed .np-yours button{flex:none;background:none;border:0;padding:0;font:inherit;color:var(--cyan);cursor:pointer;}
+.pow-feed .np-yours button:hover{text-decoration:underline;text-underline-offset:3px;}
+.pow-feed .np-pick{margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);}
+.pow-feed .np-pick-q{margin:0 0 10px;color:var(--text);line-height:1.5;}
+.pow-feed .np-pick-end{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:12px;}
+.pow-feed .np-pick-end span{flex:1;color:var(--text);}
+.pow-feed .np-pick-btn{border:1px solid var(--line);border-radius:8px;background:none;color:var(--text);font:inherit;
+  padding:7px 12px;cursor:pointer;}
+.pow-feed .np-pick-btn:hover{border-color:var(--neon);color:var(--neon);}
+.pow-feed .np-pick-done{border-color:var(--neon);color:var(--neon);font-weight:700;}
+.pow-feed .np-topic{font-size:10.5px;color:var(--dim);}
+.pow-feed .np-lead-hl .np-topic{display:block;}
+/* Phones: one row that slides sideways under the thumb, edge to edge, with room to tap. */
+@media (max-width:${DESKTOP_MIN - 1}px){
+  .pow-feed .np-topics{font-size:13px;}
+  .pow-feed .np-chips:not(.np-pick-chips){flex-wrap:nowrap;overflow-x:auto;margin:0 -16px;padding:0 16px;
+    scrollbar-width:none;}
+  .pow-feed .np-chips::-webkit-scrollbar{display:none;}
+  @media (prefers-reduced-motion:no-preference){.pow-feed .np-chips{scroll-behavior:smooth;}}
+  .pow-feed .np-chip,.pow-feed .np-pick-btn{min-height:38px;padding:0 14px;}
+  .pow-feed .np-yours button{padding:8px 0;}
+}
 /* the lead: a full newspaper hero — headline, meta beneath it, then a generous
    preview. The whole thing opens the story (no buttons); unlock lives inside. */
 .pow-feed .np-lead{padding:13px 0 15px;border-bottom:1px solid var(--line);}
@@ -1783,8 +1815,10 @@ html:not(.dark) .pow-feed .topbar{background:rgba(246,244,237,.85);}
 .pow-feed .npaper-roomy .np-top .np-top-label{display:block;font-size:12px;margin-bottom:8px;}
 .pow-feed .npaper-roomy .np-top .np-lead-n{display:none;}
 .pow-feed .npaper-roomy .np-top .np-lead-h{font-size:30px;line-height:1.15;hyphens:manual;text-wrap:balance;}
-.pow-feed .npaper-roomy .np-top .np-by{margin-top:10px;font-size:12px;}
+.pow-feed .npaper-roomy .np-top :is(.np-by,.np-topic){margin-top:10px;font-size:12px;}
+.pow-feed .npaper-roomy .np-top .np-topic+.np-by{margin-top:4px;}
 .pow-feed .npaper-roomy .np-top .np-lead-teaser{font-size:16.5px;line-height:1.55;-webkit-line-clamp:7;}
+.pow-feed .npaper-roomy .np-top .np-facts.np-facts{font-size:13px;}
 .pow-feed .npaper-roomy .np-top .np-top-go{display:block;margin:11px 0 0;}
 
 /* ---- the front page filling the screen (home, desktop; useWideFrontPage.js) ----
@@ -1819,6 +1853,12 @@ html:not(.dark) .pow-feed .topbar{background:rgba(246,244,237,.85);}
   .pow-feed.paper-wide .np-mast{padding:0;border:0;font-size:15px;white-space:nowrap;}
   .pow-feed.paper-wide .np-date{margin:0;padding:0;border:0;flex:1;text-align:left;}
   .pow-feed.paper-wide .np-filterbar{padding:0;border:0;flex:1;min-width:0;}
+  .pow-feed.paper-wide .np-topics{grid-column:1/-1;border:0;padding:8px 24px 6px;font-size:12px;
+    display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;}
+  .pow-feed.paper-wide .np-yours{margin:0;}
+  .pow-feed.paper-wide .np-pick{flex-basis:100%;margin:0;}
+  .pow-feed.paper-wide .np-topic{font-size:11.5px;}
+  .pow-feed.paper-wide .np-top .np-topic{font-size:13px;}
   .pow-feed.paper-wide .np-filter{letter-spacing:.1em;}
   .pow-feed.paper-wide .np-head .hr-open{background:none;font:inherit;font-size:12px;cursor:pointer;min-width:72px;text-align:right;}
   .pow-feed.paper-wide .np-expand{position:static;flex:none;font-size:12px;color:var(--cyan);border:1px solid var(--line);
@@ -1854,6 +1894,7 @@ html:not(.dark) .pow-feed .topbar{background:rgba(246,244,237,.85);}
     .pow-feed.paper-wide .np-rank:hover .np-rank-teaser,
     .pow-feed.paper-wide .np-lead:hover .np-lead-teaser{color:var(--text);}
   }
+  .pow-feed.paper-wide .np-list>.np-others{grid-column:1/-1;padding:14px 24px 12px;}
   .pow-feed.paper-wide .np-list>.np-next,.pow-feed.paper-wide .np-list>.np-empty{grid-column:1/-1;border:0;margin:0;padding:0 24px;}
   .pow-feed.paper-wide .np-list>.np-next{height:64px;}
   .pow-feed.paper-wide .np-lead-h,.pow-feed.paper-wide .np-rank-h{font-size:19px;line-height:1.3;}

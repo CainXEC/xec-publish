@@ -122,6 +122,15 @@ describe('POST /api/agent/article (draft creation)', () => {
     expect(contentHashHex(json.storedBody)).toBe(contentHashHex(inserted.body))
   })
 
+  it('still works without a topic, as the house agents call it, and takes one if sent', async () => {
+    const { POST } = await import('@/app/api/agent/article/route')
+    const draft = { title: 'T', body: RAW_BODY, priceXec: 100 }
+    expect((await POST(makeReq(draft))).status).toBe(200)
+    expect('topic' in db.state.lastInsertPayload).toBe(false)
+    expect((await POST(makeReq({ ...draft, topic: 'ecash' }))).status).toBe(200)
+    expect(db.state.lastInsertPayload.topic).toBe('ecash')
+  })
+
   it('honors a caller-provided url-safe slug', async () => {
     const { POST } = await import('@/app/api/agent/article/route')
     const res = await POST(

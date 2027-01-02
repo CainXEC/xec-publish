@@ -240,4 +240,15 @@ describe('savePost — pictures in articles', () => {
     expect(res.error).toMatch(/20 pictures/)
     expect(db.state.lastUpdatePayload).toBeNull()
   })
+
+  it('saves a real topic, and leaves it alone when none (or a made-up one) is sent', async () => {
+    const { savePost } = await import('@/app/dashboard/savePost')
+    const save = (topic) => savePost({ forceId: 'post-1', title: 'T', body: BODY, priceXec: 100, topic })
+    await save('stories')
+    expect(db.state.lastUpdatePayload.topic).toBe('stories')
+    for (const topic of [undefined, '', 'all', 'you', 'nonsense']) {
+      expect((await save(topic)).ok).toBe(true)
+      expect('topic' in db.state.lastUpdatePayload).toBe(false)
+    }
+  })
 })

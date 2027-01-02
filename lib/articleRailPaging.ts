@@ -9,6 +9,10 @@
 //  last story's own sort key, and the next page is whatever sorts after it. An
 //  article published or deleted between two pages can't repeat a story or skip
 //  one, and the cursor still works if the story it names is gone.
+//
+//  "For you" moves a reader's favorite topics to the front of that order, but only
+//  the first FEATURED of them, and only on page one. That keeps new stories on
+//  other topics a short scroll away, and every later page an ordinary one.
 // =============================================================================
 
 export const RAIL_PAGE_SIZE = 25;
@@ -17,8 +21,10 @@ export type RailRange = "24h" | "7d" | "all" | "latest";
 
 /** One article in the index. `at` is publication time in ms; `count` is unlocks
  *  over the lens's window ('latest' doesn't rank by it and leaves it 0); `by` is
- *  its author_id. */
-export type RailEntry = { id: string; at: number; count: number; by?: string | null };
+ *  its author_id; `topic` a lib/topics id. */
+export type RailEntry = {
+  id: string; at: number; count: number; by?: string | null; topic?: string | null;
+};
 
 /** Newest first; the most-read lenses put unlocks ahead of that. The id settles
  *  exact ties so the order is total — a cursor needs that to be unambiguous. */
@@ -59,4 +65,25 @@ export function railPage(
   const last = entries.at(-1);
   const hasMore = start + size < ranked.length;
   return { entries, nextCursor: hasMore && last ? encodeCursor(last) : null };
+}
+
+/** How many stories from a reader's own topics lead "For you". Less than a page, so
+ *  page one always reaches the rest. */
+export const FEATURED = 10;
+
+/** "For you": railPage, with the first few stories on `topics` moved to the top.
+ *  `featured` says which; everything else follows in its usual order. With no topics
+ *  it's simply the usual page. */
+export function forYouPage(
+  ranked: RailEntry[],
+  range: RailRange,
+  cursor: RailEntry | null,
+  topics: string[],
+): { entries: RailEntry[]; nextCursor: string | null; featured: Set<string> } {
+  const first = ranked.filter((e) => e.topic && topics.includes(e.topic)).slice(0, FEATURED);
+  const featured = new Set(first.map((e) => e.id));
+  const rest = ranked.filter((e) => !featured.has(e.id));
+  if (cursor) return { ...railPage(rest, range, cursor), featured };
+  const page = railPage(rest, range, null, RAIL_PAGE_SIZE - first.length);
+  return { entries: [...first, ...page.entries], nextCursor: page.nextCursor, featured };
 }

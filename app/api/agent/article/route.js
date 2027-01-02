@@ -10,7 +10,7 @@ import { savePostCore } from '@/lib/savePostCore'
 // this route exposes the same write: identical auth (wallet session cookie),
 // identical transform chain, published=false insert via savePostCore.
 //
-// Body: { title, slug?, body, priceXec }
+// Body: { title, slug?, body, priceXec, topic? } — topic is an id from lib/topics.
 // Returns { ok, id, finalSlug, storedBody } — storedBody is the exact
 // post-transform string the DB holds, so the caller can check what the link
 // policy did to its text and precompute the publish contentHash (sha256 over
@@ -45,6 +45,7 @@ export async function POST(request) {
     slug: body.slug,
     body: body.body,
     priceXec: body.priceXec,
+    topic: body.topic,
   })
 
   if (!result.ok) {
