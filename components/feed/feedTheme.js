@@ -1690,7 +1690,7 @@ html:not(.dark) .pow-feed .topbar{background:rgba(246,244,237,.85);}
 .pow-feed .np-topics:has(.np-tabs:last-child){border:0;}
 .pow-feed .np-tabs{display:flex;flex-wrap:wrap;align-items:stretch;gap:0 10px;white-space:nowrap;letter-spacing:-.02em;
   border-bottom:1px solid var(--line);}
-.pow-feed .np-tab,.pow-feed .np-menu{position:relative;display:inline-flex;align-items:center;gap:4px;flex:none;
+.pow-feed .np-tab,.pow-feed .np-menu{position:relative;display:inline-flex;align-items:center;gap:3px;flex:none;
   background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:8px 0 7px;
   color:var(--soft);font:inherit;line-height:1.3;cursor:pointer;transition:color .15s;}
 .pow-feed .np-tab:is(:hover,:focus-visible,:focus-within),.pow-feed .np-sort:is(:hover,:focus-within){color:var(--neon);}
@@ -1699,7 +1699,12 @@ html:not(.dark) .pow-feed .topbar{background:rgba(246,244,237,.85);}
 .pow-feed .np-sort{margin-left:auto;color:var(--text);}
 .pow-feed .np-menu select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font:inherit;font-size:13px;}
 .pow-feed .np-menu option{background:var(--panel,#0d1513);color:var(--text);}
-.pow-feed .np-menu:has(select:focus-visible){outline:1px solid var(--neon);outline-offset:2px;border-radius:3px;}
+/* In use: a slim pill around the word, clear of the rule (browsers keep a menu focused
+   after a click, so everyone sees this, not only keyboard users). */
+.pow-feed .np-tabs button:focus-visible{outline:none;}
+.pow-feed .np-tabs :is(button:focus-visible,.np-menu:has(select:focus-visible))::before{content:'';position:absolute;
+  inset:6px -2px 5px;border:1px solid color-mix(in srgb,var(--neon) 45%,transparent);border-radius:5px;
+  background:color-mix(in srgb,var(--neon) 7%,transparent);pointer-events:none;}
 .pow-feed .np-tabs~:is(.np-yours,.np-pick){margin-bottom:10px;}
 .pow-feed .np-topic{font-size:10.5px;color:var(--dim);}
 .pow-feed .np-lead-hl .np-topic{display:block;}
