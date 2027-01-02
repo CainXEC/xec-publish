@@ -2,13 +2,18 @@
 // =============================================================================
 //  PresenceHeartbeat.js — the "who's here" beacon, mounted once site-wide.
 //
-//  Every open tab pings /api/presence on a ~150s heartbeat with a stable
-//  per-tab id, and re-pings whenever the tab is refocused so a returning
-//  reader is counted promptly. It renders NOTHING and never blocks: the first
-//  ping fires after paint, and each request is fire-and-forget. The count that
-//  comes back is broadcast on a `pow:presence` window event so any listener
-//  (the top bar's live pill, the activity rail) can show it — this tab's own
-//  heartbeat doubles as their data source, so they need no request of their own.
+//  It counts people, not tabs. While the page is on screen it pings
+//  /api/presence every ~150s with a random id that every tab in this browser
+//  shares, and again when the reader comes back to it. A tab in the background
+//  sends nothing, so a forgotten one drops out of the count by itself; a quick
+//  trip to Cashtab doesn't, because the server remembers a ping for 6 minutes.
+//  Automated browsers never ping.
+//
+//  It renders NOTHING and never blocks: the first ping fires after paint, and
+//  each request is fire-and-forget. The count that comes back is broadcast on a
+//  `pow:presence` window event so any listener (the top bar's live pill, the
+//  activity rail) can show it — this tab's own heartbeat doubles as their data
+//  source, so they need no request of their own.
 //
 //  Runs everywhere (mobile included) so the count reflects the whole site,
 //  even though mostly desktop displays it.
@@ -23,9 +28,9 @@ const PING_MS = 150_000
 // between just refresh presence (a single cheap zadd).
 //
 // Reading the count is the expensive part and Redis is on a free plan with a hard
-// 500k/month cap that presence has blown twice, so only tabs that need it ask:
-// background tabs and phones never do after their first beat. That's what pays
-// for refreshing the pill every 5 minutes instead of 15. The count itself is also
+// 500k/month cap that presence has blown twice, so only pages showing the count
+// keep asking for it; a phone doesn't, outside the Live tab. That's what pays for
+// refreshing the pill every 5 minutes instead of 15. The count itself is also
 // server-cached, so the prune+ZCARD doesn't scale with concurrent readers.
 const COUNT_EVERY_MS = 290_000
 
@@ -38,7 +43,8 @@ function countIsVisible() {
     window.location.pathname === '/live'
   )
 }
-const STORE_KEY = 'pow_tab_id'
+const STORE_KEY = 'pow_visitor'
+const ID_MAX_AGE_MS = 24 * 60 * 60 * 1000
 const PRESENCE_EVENT = 'pow:presence'
 // A freshly-mounted listener (the activity rail after an in-app navigation)
 // fires this to ask for the current number instead of waiting for the next beat.
@@ -56,28 +62,45 @@ function publishCount(n) {
   window.dispatchEvent(new CustomEvent(PRESENCE_EVENT, { detail: n }))
 }
 
-// One id per browser tab. sessionStorage is per-tab, so two tabs = two ids =
-// two counted sessions (the ordinary meaning of "online now").
-function tabId() {
+// The id this page last used, as { id, at }. It stands in when the browser blocks
+// storage: that reader still counts, as one person per page load.
+let visitor = null
+
+function isFresh(v) {
+  const age = Date.now() - v?.at
+  // False when there's no id yet, and when it's dated in the future (clock changed).
+  return age >= 0 && age <= ID_MAX_AGE_MS
+}
+
+// One random id per browser, shared by all its tabs through localStorage. Read
+// again on every ping so the tabs stay in step when one of them replaces it, and
+// replaced after a day so it can't be used to follow anyone over time.
+function visitorId() {
+  let saved = null
   try {
-    let id = sessionStorage.getItem(STORE_KEY)
-    if (!id) {
-      const raw =
-        (typeof crypto !== 'undefined' && crypto.randomUUID?.()) ||
-        `${Date.now()}-${Math.random().toString(36).slice(2)}`
-      id = raw.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64)
-      sessionStorage.setItem(STORE_KEY, id)
-    }
-    return id
+    saved = JSON.parse(window.localStorage.getItem(STORE_KEY))
   } catch {
-    return null
+    /* storage blocked, or not something we wrote */
   }
+  if (isFresh(saved)) {
+    visitor = saved
+  } else if (!isFresh(visitor)) {
+    const raw =
+      (typeof crypto !== 'undefined' && crypto.randomUUID?.()) ||
+      `${Date.now()}-${Math.random().toString(36).slice(2)}`
+    visitor = { id: raw.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64), at: Date.now() }
+    try {
+      window.localStorage.setItem(STORE_KEY, JSON.stringify(visitor))
+    } catch {
+      /* storage blocked or full */
+    }
+  }
+  return visitor.id
 }
 
 export default function PresenceHeartbeat() {
   useEffect(() => {
-    const id = tabId()
-    if (!id) return
+    if (navigator.webdriver === true) return
     let stopped = false
     let lastPingAt = 0
     let lastCountAt = 0
@@ -87,6 +110,9 @@ export default function PresenceHeartbeat() {
     // screen; the beats in between are cheap presence refreshes and keep the
     // last number on screen.
     const ping = async (wantCount = false) => {
+      // Only a page someone can see counts. Checked before lastPingAt is set, so
+      // a page opened in the background still pings the moment it's first shown.
+      if (document.visibilityState !== 'visible') return
       lastPingAt = Date.now()
       const includeCount =
         wantCount ||
@@ -97,7 +123,7 @@ export default function PresenceHeartbeat() {
         const res = await fetch('/api/presence', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id, count: includeCount }),
+          body: JSON.stringify({ id: visitorId(), count: includeCount }),
           cache: 'no-store',
           keepalive: true,
         })
