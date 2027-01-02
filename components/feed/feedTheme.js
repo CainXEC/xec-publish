@@ -1682,6 +1682,25 @@ html:not(.dark) .pow-feed .topbar{background:rgba(246,244,237,.85);}
   padding:7px 12px;cursor:pointer;}
 .pow-feed .np-pick-btn:hover{border-color:var(--neon);color:var(--neon);}
 .pow-feed .np-pick-done{border-color:var(--neon);color:var(--neon);font-weight:700;}
+/* The slim side column: one line of words on the rule, the chosen one underlined. With
+   the live rail open the column is narrower still, and a long topic's name sends the
+   sort menu to a line of its own. */
+.pow-feed .np-head:has(.np-tabs) .np-date{border:0;padding-bottom:0;}
+.pow-feed .np-topics:has(.np-tabs){padding:4px 0 0;}
+.pow-feed .np-topics:has(.np-tabs:last-child){border:0;}
+.pow-feed .np-tabs{display:flex;flex-wrap:wrap;align-items:stretch;gap:0 10px;white-space:nowrap;letter-spacing:-.02em;
+  border-bottom:1px solid var(--line);}
+.pow-feed .np-tab,.pow-feed .np-menu{position:relative;display:inline-flex;align-items:center;gap:4px;flex:none;
+  background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:8px 0 7px;
+  color:var(--soft);font:inherit;line-height:1.3;cursor:pointer;transition:color .15s;}
+.pow-feed .np-tab:is(:hover,:focus-visible,:focus-within),.pow-feed .np-sort:is(:hover,:focus-within){color:var(--neon);}
+.pow-feed .np-tab:is([aria-pressed="true"],.on){color:var(--neon);border-bottom-color:var(--neon);}
+.pow-feed .np-menu svg{flex:none;opacity:.75;}
+.pow-feed .np-sort{margin-left:auto;color:var(--text);}
+.pow-feed .np-menu select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font:inherit;font-size:13px;}
+.pow-feed .np-menu option{background:var(--panel,#0d1513);color:var(--text);}
+.pow-feed .np-menu:has(select:focus-visible){outline:1px solid var(--neon);outline-offset:2px;border-radius:3px;}
+.pow-feed .np-tabs~:is(.np-yours,.np-pick){margin-bottom:10px;}
 .pow-feed .np-topic{font-size:10.5px;color:var(--dim);}
 .pow-feed .np-lead-hl .np-topic{display:block;}
 /* Phones: one row that slides sideways under the thumb, edge to edge, with room to tap. */

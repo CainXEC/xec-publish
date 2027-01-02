@@ -11,7 +11,8 @@
 //        resurfaces regardless of age. #1 is the hero.
 //    Latest                           → newest published first, plain
 //        chronology, no read filter.
-//  Under it, TopicBar narrows that to a topic, or puts the reader's own topics first.
+//  Beside or under it, TopicBar narrows that to a topic, or puts the reader's own
+//  topics first. The slim side column puts both on one line of words.
 //  The feed is social time; this rail is editorial time. Newspaper-ness comes from
 //  STRUCTURE (masthead, dateline folio, a hero lead, hairline entries) — serif
 //  headlines (serif = writing, mono = machinery, neon = money).
@@ -24,6 +25,7 @@
 import { Fragment, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { WIDE_RAIL_MIN } from '@/components/feed/feedTheme'
+import TextMenu from '@/components/feed/TextMenu'
 import TopicBar from '@/components/feed/TopicBar'
 import { useArticleRail } from '@/components/feed/useArticleRail'
 import { DESKTOP_MIN } from '@/lib/liveRail'
@@ -46,12 +48,12 @@ const warm = (slug) => ({
 })
 
 // The filter lenses. `unlocksWhen` is the window a lens's unlock counts cover,
-// for the count's tooltip ('' = all time).
+// for the count's tooltip ('' = all time); `short` is its name in the side column.
 const RANGES = [
-  { key: '24h', label: 'Most read · 24h', unlocksWhen: ' in the last 24 hours' },
-  { key: '7d', label: 'Most read · 7d', unlocksWhen: ' in the last 7 days' },
-  { key: 'all', label: 'Most read · all time', unlocksWhen: '' },
-  { key: 'latest', label: 'Latest', unlocksWhen: '' },
+  { key: '24h', label: 'Most read · 24h', short: 'Most read 24h', unlocksWhen: ' in the last 24 hours' },
+  { key: '7d', label: 'Most read · 7d', short: 'Most read 7d', unlocksWhen: ' in the last 7 days' },
+  { key: 'all', label: 'Most read · all time', short: 'Most read', unlocksWhen: '' },
+  { key: 'latest', label: 'Latest', short: 'Latest', unlocksWhen: '' },
 ]
 // Opens on the newest article, not a most-read ranking — a fresh visitor's
 // first view of the front page is what just got published, not what's popular.
@@ -320,17 +322,25 @@ export default function ArticleRail({
   const unlocksWhen = RANGE_BY_KEY[range]?.unlocksWhen ?? ''
   const topicName = topicLabel(topic) // null on "All" and "For you"
 
+  const rangeOptions = RANGES.map((r) => (
+    <option key={r.key} value={r.key}>
+      {r.label}
+    </option>
+  ))
   const Filter = (
     <select className="np-filter" value={range} onChange={(e) => changeRange(e.target.value)} aria-label="Front page filter">
-      {RANGES.map((r) => (
-        <option key={r.key} value={r.key}>
-          {r.label}
-        </option>
-      ))}
+      {rangeOptions}
     </select>
   )
 
-  const Topics = <TopicBar topic={topic} favorites={favorites} onPick={changeTopic} />
+  // The side column has room for one line: the sort menu joins the topics on it.
+  const slim = variant === 'rail' && !roomy && !expanded
+  const sortMenu = slim ? (
+    <TextMenu name="Front page filter" label={RANGE_BY_KEY[range]?.short} value={range} onChange={changeRange} className="np-sort">
+      {rangeOptions}
+    </TextMenu>
+  ) : null
+  const Topics = <TopicBar topic={topic} favorites={favorites} onPick={changeTopic} sort={sortMenu} />
 
   // The end of the list: loads itself as it comes into view. It's a real button,
   // so it still works if that doesn't fire, or to retry after a failed load.
@@ -442,7 +452,7 @@ export default function ArticleRail({
           {expanded ? <CopyLinkButton path={FRONT_PAGE_PATH} /> : null}
         </div>
         <div className="np-head-r">
-          {roomy ? null : <div className="np-filterbar">{Filter}</div>}
+          {roomy || slim ? null : <div className="np-filterbar">{Filter}</div>}
           {expandButton}
         </div>
         {roomy ? null : Topics}
