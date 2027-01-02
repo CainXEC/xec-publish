@@ -166,6 +166,22 @@ describe('POST /api/feed/images', () => {
     expect(mocks.uploads).toHaveLength(0)
   })
 
+  const sample = (format) =>
+    sharp({ create: { width: 40, height: 30, channels: 3, background: '#2878c8' } }).toFormat(format).toBuffer()
+
+  it.each(['jpeg', 'png', 'webp', 'gif'])('takes a %s picture', async (format) => {
+    expect((await post(await sample(format), `image/${format}`)).status).toBe(200)
+    expect(mocks.uploads).toHaveLength(1)
+  })
+
+  // These are never opened, whatever the upload claims to be: the image engine's
+  // readers for them are switched off, not just refused after a look inside.
+  it.each(['avif', 'tiff'])('refuses a %s file without opening it', async (format) => {
+    const input = await sample(format)
+    expect((await post(input, 'image/jpeg')).status).toBe(415)
+    await expect(sharp(input).metadata()).rejects.toThrow(/unsupported image format/)
+  })
+
   it('refuses an oversized upload', async () => {
     const big = Buffer.alloc(4 * 1024 * 1024 + 1)
     expect((await post(big)).status).toBe(413)

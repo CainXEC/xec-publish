@@ -38,6 +38,9 @@ const CSP_REPORT_ONLY = [
 ].join('; ')
 
 const nextConfig: NextConfig = {
+  // `next dev` maintains AGENTS.md. Leave out the part that tells AI tools to
+  // follow whatever upgrade reminders the command line prints.
+  experimental: { agentUpgrade: false },
   serverExternalPackages: ['jsdom', '@resvg/resvg-js'],
   outputFileTracingIncludes: {
     '/api/**': ['./assets/fonts/**'],

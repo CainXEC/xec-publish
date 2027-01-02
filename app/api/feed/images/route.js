@@ -36,7 +36,12 @@ import { moderateImage, ModerationUnavailableError } from '@/lib/moderateImage'
 const MAX_UPLOAD_BYTES = 4 * 1024 * 1024
 const MAX_SIDE = 2048
 const CHECK_SIDE = 1024
-const ALLOWED_FORMATS = new Set(['jpeg', 'png', 'webp', 'gif', 'avif'])
+const ALLOWED_FORMATS = new Set(['jpeg', 'png', 'webp', 'gif'])
+// The only file readers the image engine may use. Everything else is switched off
+// before an upload is opened, because the check above only runs once a file has
+// been read, and the readers for SVG and AVIF/HEIC have had holes that let a
+// crafted file run code. The browser sends those as JPEG anyway (prepareUpload).
+const ALLOWED_READERS = ['Jpeg', 'Png', 'Webp', 'Nsgif'].map((name) => `VipsForeignLoad${name}`)
 const UPLOADS_PER_HOUR = 30
 
 const REFUSED_MESSAGE =
@@ -52,7 +57,11 @@ function fail(status, error) {
 let sharpLoading
 function loadSharp() {
   sharpLoading ??= import('sharp').then(
-    (m) => m.default,
+    ({ default: sharp }) => {
+      sharp.block({ operation: ['VipsForeignLoad'] })
+      sharp.unblock({ operation: ALLOWED_READERS })
+      return sharp
+    },
     (err) => {
       sharpLoading = undefined
       throw err
