@@ -1779,7 +1779,7 @@ html:not(.dark) .pow-feed .topbar{background:rgba(246,244,237,.85);}
 .pow-feed .np-top-go{font-size:12.5px;color:var(--dim);}
 .pow-feed .np-top-go span{color:var(--cyan);}
 /* Set large on the Paper tab, edge to edge. */
-.pow-feed .npaper-roomy .np-top{margin:0 -16px;padding:18px 16px 20px;background:var(--panel);}
+.pow-feed .npaper-roomy .np-top{margin:0 -16px;padding:18px 16px 20px;}
 .pow-feed .npaper-roomy .np-top .np-top-label{display:block;font-size:12px;margin-bottom:8px;}
 .pow-feed .npaper-roomy .np-top .np-lead-n{display:none;}
 .pow-feed .npaper-roomy .np-top .np-lead-h{font-size:30px;line-height:1.15;hyphens:manual;text-wrap:balance;}
@@ -1825,7 +1825,7 @@ html:not(.dark) .pow-feed .topbar{background:rgba(246,244,237,.85);}
     border-radius:9px;padding:7px 12px;}
   .pow-feed.paper-wide .np-expand:hover{border-color:var(--cyan);color:var(--cyan);}
   /* The big spot takes two columns and two rows; the list flows around it. */
-  .pow-feed.paper-wide .np-list>.np-top{grid-column:span 2;grid-row:span 2;padding:28px 32px 30px;background:var(--panel);}
+  .pow-feed.paper-wide .np-list>.np-top{grid-column:span 2;grid-row:span 2;padding:28px 32px 30px;}
   .pow-feed.paper-wide .np-top .np-top-label{display:block;font-size:13px;margin-bottom:12px;}
   .pow-feed.paper-wide .np-top .np-lead-n{display:none;}
   .pow-feed.paper-wide .np-top .np-lead-h{font-size:clamp(36px,3.3vw,56px);line-height:1.1;hyphens:manual;text-wrap:balance;}
